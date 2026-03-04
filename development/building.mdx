@@ -1,0 +1,362 @@
+---
+title: Building the project
+description: Learn how to build the Compose Project Template using Gradle, understand build types, and configure compilation settings
+---
+
+The project uses Gradle with Kotlin DSL for build configuration. Build settings are centralized in `buildSrc` for consistency across all modules.
+
+## Project structure
+
+The project is organized as a multi-module Gradle project with the following structure:
+
+```
+CPT/
+├── app/                    # Main application module
+├── buildSrc/               # Centralized build configuration
+├── common/                 # Common Kotlin code
+├── commonAndroid/          # Common Android code
+├── data/                   # Data layer modules
+│   ├── local/
+│   ├── remote/
+│   ├── repository/
+│   ├── session/
+│   └── source/
+├── domain/                 # Domain layer modules
+│   ├── gateway/
+│   ├── model/
+│   └── useCase/
+├── feature/                # Feature modules
+│   ├── articledetail/
+│   ├── home/
+│   └── launcher/
+└── navigation/             # Navigation logic
+```
+
+## Build configuration
+
+### Centralized configuration
+
+Build settings are defined in `AppConfig.kt` located in buildSrc/src/main/java/es/mobiledev/buildsrc/AppConfig.kt:1:
+
+```kotlin
+object AppConfig {
+    const val applicationId = "es.mobiledev.cpt"
+    const val namespace = "es.mobiledev.cpt"
+    const val applicationName = "CPT"
+    const val versionCode = 1
+    const val versionName = "0.0.1"
+    const val compileSdkVersion = 36
+    const val targetSdkVersion = 36
+    const val minSdkVersion = 26
+    const val testRunner = "androidx.test.runner.AndroidJUnitRunner"
+}
+```
+
+This centralized approach ensures all modules use consistent SDK versions and configuration.
+
+### Version catalog
+
+The project uses Gradle version catalogs (gradle/libs.versions.toml:1) for dependency management:
+
+<Accordion title="Key dependencies">
+  - **Android Gradle Plugin**: 8.13.0
+  - **Kotlin**: 2.2.20
+  - **Compose BOM**: 2025.10.00
+  - **Hilt**: 2.56.2
+  - **Room**: 2.8.4
+  - **Retrofit**: 3.0.0
+  - **KtLint**: 13.1.0
+</Accordion>
+
+### Build types
+
+The app module defines two build types in app/build.gradle.kts:26:
+
+<CodeGroup>
+```gradle Debug (default)
+buildTypes {
+    debug {
+        // Default configuration
+        // Minification disabled for faster builds
+        // Full debugging enabled
+    }
+}
+```
+
+```gradle Release
+buildTypes {
+    release {
+        isMinifyEnabled = false
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro"
+        )
+    }
+}
+```
+</CodeGroup>
+
+<Note>
+ProGuard is currently disabled in release builds. Enable `isMinifyEnabled = true` for production to reduce APK size and obfuscate code.
+</Note>
+
+## Building the project
+
+### Prerequisites
+
+Before building, ensure you have:
+
+<Steps>
+  <Step title="Install Java 11">
+    The project requires Java 11 for compilation. Verify your installation:
+    
+    ```bash
+    java -version
+    ```
+  </Step>
+
+  <Step title="Set up Android SDK">
+    Install Android SDK 36 through Android Studio or command line tools.
+  </Step>
+
+  <Step title="Configure environment">
+    Set `ANDROID_HOME` environment variable:
+    
+    ```bash
+    export ANDROID_HOME=$HOME/Android/Sdk
+    ```
+  </Step>
+</Steps>
+
+### Build commands
+
+<CodeGroup>
+```bash Debug build
+./gradlew assembleDebug
+```
+
+```bash Release build
+./gradlew assembleRelease
+```
+
+```bash All variants
+./gradlew assemble
+```
+
+```bash Install on device
+./gradlew installDebug
+```
+</CodeGroup>
+
+### Clean builds
+
+When experiencing build issues, perform a clean build:
+
+```bash
+./gradlew clean build
+```
+
+<Warning>
+Clean builds remove all previous build artifacts and can take significantly longer than incremental builds.
+</Warning>
+
+## Gradle tasks
+
+The project includes several custom Gradle tasks:
+
+### Pre-build tasks
+
+The app module automatically runs code quality checks before building (app/build.gradle.kts:48):
+
+```gradle
+tasks.named("preBuild").configure {
+    dependsOn("ktlintFormat")
+    dependsOn("ktlintCheck")
+}
+```
+
+This ensures code is formatted and validated before compilation.
+
+### Common tasks
+
+<Accordion title="Build tasks">
+  - `./gradlew assemble` - Build all variants
+  - `./gradlew assembleDebug` - Build debug APK
+  - `./gradlew assembleRelease` - Build release APK
+  - `./gradlew bundle` - Build Android App Bundle (AAB)
+  - `./gradlew bundleRelease` - Build release AAB
+</Accordion>
+
+<Accordion title="Verification tasks">
+  - `./gradlew check` - Run all checks and tests
+  - `./gradlew lint` - Run Android Lint checks
+  - `./gradlew test` - Run unit tests
+  - `./gradlew connectedAndroidTest` - Run instrumented tests
+</Accordion>
+
+<Accordion title="Code quality tasks">
+  - `./gradlew ktlintCheck` - Check code style
+  - `./gradlew ktlintFormat` - Auto-format code
+  - See [Code style](/development/code-style) for more details
+</Accordion>
+
+### Parallel builds
+
+Enable parallel builds for faster compilation by adding to gradle.properties:13:
+
+```properties
+org.gradle.parallel=true
+```
+
+<Info>
+The project is configured with decoupled modules, making it suitable for parallel execution.
+</Info>
+
+## Compilation settings
+
+### Java compatibility
+
+All modules target Java 11 (app/build.gradle.kts:32):
+
+```gradle
+compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_11
+    }
+}
+```
+
+### Kotlin compiler options
+
+The project uses the official Kotlin code style (gradle.properties:19):
+
+```properties
+kotlin.code.style=official
+```
+
+### Compose compiler
+
+Jetpack Compose is enabled through the Kotlin Compose plugin:
+
+```gradle
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+buildFeatures {
+    compose = true
+}
+```
+
+## Build optimization
+
+### JVM arguments
+
+The project allocates 2GB of heap memory for Gradle (gradle.properties:9):
+
+```properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+```
+
+Increase this value for larger projects:
+
+```properties
+org.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8
+```
+
+### Non-transitive R classes
+
+The project enables non-transitive R classes (gradle.properties:23) to reduce R class size:
+
+```properties
+android.nonTransitiveRClass=true
+```
+
+### Build cache
+
+Enable Gradle build cache for faster builds:
+
+```properties
+org.gradle.caching=true
+```
+
+## Module configuration
+
+### Application module
+
+The main app module (app/build.gradle.kts:1) uses:
+
+- Android Application plugin
+- Kotlin Android plugin  
+- Kotlin Compose plugin
+- KSP for annotation processing
+- Hilt for dependency injection
+
+### Feature modules
+
+Feature modules (feature/home/build.gradle.kts:1) use:
+
+- Android Library plugin
+- Same Kotlin and Compose plugins as app
+- Share the centralized `AppConfig` for SDK versions
+
+### Type-safe project accessors
+
+The project uses type-safe project accessors (settings.gradle.kts:18) for cleaner dependency declarations:
+
+```gradle
+dependencies {
+    implementation(projects.commonAndroid)
+    implementation(projects.feature.home)
+    implementation(projects.data.repository)
+}
+```
+
+This provides compile-time safety and IDE autocompletion.
+
+## Troubleshooting
+
+### Build fails after pulling changes
+
+```bash
+./gradlew clean build --refresh-dependencies
+```
+
+### Gradle daemon issues
+
+```bash
+./gradlew --stop
+./gradlew build
+```
+
+### KSP compilation errors
+
+Clean the KSP generated sources:
+
+```bash
+./gradlew clean cleanBuildCache
+```
+
+### Out of memory errors
+
+Increase heap size in gradle.properties:
+
+```properties
+org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Testing" icon="vial" href="/development/testing">
+    Learn how to run unit and instrumented tests
+  </Card>
+  <Card title="Code style" icon="code" href="/development/code-style">
+    Configure KtLint and code formatting
+  </Card>
+</CardGroup>

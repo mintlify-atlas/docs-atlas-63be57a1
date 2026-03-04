@@ -1,0 +1,397 @@
+---
+title: CptNavigationBar
+description: Bottom navigation bar component for app-wide navigation between main screens
+---
+
+The `CptNavigationBar` is a Material3-based bottom navigation component that provides primary navigation between the app's main sections. It integrates with the navigation system and maintains visual selection state.
+
+## Overview
+
+**Package:** `es.mobiledev.commonandroid.ui.component.navigationBar`
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/component/navigationBar/CptNavigationBar.kt:12`
+
+A composable function that renders a bottom navigation bar with selectable items corresponding to app modules.
+
+## API Reference
+
+### CptNavigationBar
+
+```kotlin
+@Composable
+fun CptNavigationBar(
+    selectedModule: NavigationModule,
+    modifier: Modifier = Modifier,
+    onClickModule: (AppScreens) -> Unit,
+)
+```
+
+### Parameters
+
+<ParamField path="selectedModule" type="NavigationModule" required>
+  The currently selected navigation module, used to highlight the active tab
+</ParamField>
+
+<ParamField path="modifier" type="Modifier" default="Modifier">
+  Modifier to be applied to the navigation bar container
+</ParamField>
+
+<ParamField path="onClickModule" type="(AppScreens) -> Unit" required>
+  Callback invoked when a navigation item is clicked, receives the destination screen
+</ParamField>
+
+## Implementation Details
+
+### Visual Design
+
+<ResponseField name="Container Color" type="Color">
+  Uses `MaterialTheme.colorScheme.primary` as the background color
+</ResponseField>
+
+<ResponseField name="Icon States" type="Color Scheme">
+  - **Selected:** `MaterialTheme.colorScheme.onPrimary`
+  - **Unselected:** `MaterialTheme.colorScheme.outlineVariant`
+</ResponseField>
+
+### Navigation Items
+
+The navigation bar displays items for the following screens:
+
+<CodeGroup>
+
+```kotlin Screen Configuration
+val screens = listOf(
+    AppScreens.Home,
+    AppScreens.Test,
+)
+```
+
+```kotlin Icon Mapping
+private fun getCurrentModuleIcon(module: NavigationModule): Int =
+    when (module) {
+        NavigationModule.HOME -> R.drawable.ic_cpt_home
+        NavigationModule.TEST -> R.drawable.ic_cpt_favorites_outlined
+        else -> R.drawable.ic_cpt_home
+    }
+```
+
+</CodeGroup>
+
+<Info>
+  Only modules with `hasOwnTab = true` in the `NavigationModule` enum are displayed in the navigation bar.
+</Info>
+
+## Usage Examples
+
+### Basic Usage
+
+```kotlin
+@Composable
+fun MyApp() {
+    val navController = rememberNavController()
+    var currentModule by remember { mutableStateOf(NavigationModule.HOME) }
+
+    Scaffold(
+        bottomBar = {
+            CptNavigationBar(
+                selectedModule = currentModule,
+                onClickModule = { screen ->
+                    navController.navigate(screen)
+                    currentModule = screen.module
+                }
+            )
+        }
+    ) { paddingValues ->
+        // App content
+    }
+}
+```
+
+### With Navigation Controller
+
+```kotlin
+@Composable
+fun AppNavigation(navController: NavHostController) {
+    val currentScreen by navController.currentBackStackEntryAsState()
+    val currentModule = currentScreen?.destination?.route?.let { route ->
+        // Derive module from route
+    } ?: NavigationModule.HOME
+
+    ScreenWrapper(
+        bottomBar = {
+            CptNavigationBar(
+                selectedModule = currentModule,
+                modifier = Modifier,
+                onClickModule = { screen ->
+                    navController.navigate(screen) {
+                        popUpTo(screen) { inclusive = true }
+                    }
+                },
+            )
+        },
+        showBottomBar = true
+    ) { paddingValues ->
+        NavHost(navController, startDestination = AppScreens.Home) {
+            // Navigation graph
+        }
+    }
+}
+```
+
+### Conditional Display
+
+```kotlin
+@Composable
+fun ConditionalNavBar(showNavBar: Boolean) {
+    if (showNavBar) {
+        CptNavigationBar(
+            selectedModule = NavigationModule.HOME,
+            onClickModule = { screen ->
+                // Handle navigation
+            }
+        )
+    }
+}
+```
+
+## Related Components
+
+### CptNavigationBarItem
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/component/navigationBar/CptNavigationBarItem.kt:18`
+
+Internal composable for individual navigation items.
+
+```kotlin
+@Composable
+fun RowScope.CptNavigationBarItem(
+    @DrawableRes iconRes: Int,
+    isSelected: Boolean,
+    onClickModule: () -> Unit,
+)
+```
+
+### Parameters
+
+<ParamField path="iconRes" type="@DrawableRes Int" required>
+  Drawable resource ID for the item's icon
+</ParamField>
+
+<ParamField path="isSelected" type="Boolean" required>
+  Whether this item is currently selected
+</ParamField>
+
+<ParamField path="onClickModule" type="() -> Unit" required>
+  Callback invoked when this item is clicked
+</ParamField>
+
+### Item Styling
+
+<ResponseField name="Height" type="Dimension">
+  Uses `R.dimen.navigation_bar__item_height` from resources
+</ResponseField>
+
+<ResponseField name="Indicator Color" type="Color">
+  Transparent (no background indicator)
+</ResponseField>
+
+<ResponseField name="Icon Colors" type="NavigationBarItemDefaults.colors()">
+  ```kotlin
+  NavigationBarItemDefaults.colors(
+      selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+      unselectedIconColor = MaterialTheme.colorScheme.outlineVariant,
+      indicatorColor = Color.Transparent,
+  )
+  ```
+</ResponseField>
+
+## Integration with Navigation
+
+### NavigationModule Enum
+
+```kotlin
+enum class NavigationModule(val hasOwnTab: Boolean = false) {
+    LAUNCHER,
+    HOME(hasOwnTab = true),
+    TEST(hasOwnTab = true),
+    ARTICLE_DETAIL
+}
+```
+
+<Note>
+  Only modules with `hasOwnTab = true` appear in the navigation bar. Detail screens like `ARTICLE_DETAIL` and initialization screens like `LAUNCHER` are excluded.
+</Note>
+
+### AppScreens Integration
+
+```kotlin
+@Serializable
+sealed interface AppScreens {
+    val module: NavigationModule
+    val hasTopBar: Boolean
+    val hasBottomBar: Boolean
+
+    @Serializable
+    data object Home : AppScreens {
+        override val module = NavigationModule.HOME
+        override val hasBottomBar = true
+    }
+}
+```
+
+## Behavioral Features
+
+### Click Handling
+
+<Tabs>
+  <Tab title="Selection State">
+    ```kotlin
+    val isSelected = selectedModule == screen.module
+    CptNavigationBarItem(
+        isSelected = isSelected,
+        onClickModule = {
+            if (!isSelected) {
+                onClickModule(screen)
+            }
+        }
+    )
+    ```
+    Clicking an already-selected item does nothing, preventing unnecessary navigation.
+  </Tab>
+  <Tab title="Navigation Action">
+    ```kotlin
+    onClickModule = { screen ->
+        navController.navigate(screen) {
+            popUpTo(screen) {
+                inclusive = true
+            }
+        }
+    }
+    ```
+    Clears the backstack to prevent navigation loops.
+  </Tab>
+</Tabs>
+
+## Customization
+
+### Adding New Navigation Items
+
+To add a new item to the navigation bar:
+
+1. **Define the module:**
+```kotlin
+enum class NavigationModule(val hasOwnTab: Boolean = false) {
+    // ...
+    PROFILE(hasOwnTab = true),  // New module
+}
+```
+
+2. **Create the screen:**
+```kotlin
+@Serializable
+data object Profile : AppScreens {
+    override val module = NavigationModule.PROFILE
+    override val hasBottomBar = true
+}
+```
+
+3. **Add icon mapping:**
+```kotlin
+private fun getCurrentModuleIcon(module: NavigationModule): Int =
+    when (module) {
+        NavigationModule.HOME -> R.drawable.ic_cpt_home
+        NavigationModule.TEST -> R.drawable.ic_cpt_favorites_outlined
+        NavigationModule.PROFILE -> R.drawable.ic_cpt_profile  // New
+        else -> R.drawable.ic_cpt_home
+    }
+```
+
+4. **Add to screens list:**
+```kotlin
+val screens = listOf(
+    AppScreens.Home,
+    AppScreens.Test,
+    AppScreens.Profile,  // New
+)
+```
+
+### Styling Customization
+
+```kotlin
+CptNavigationBar(
+    selectedModule = currentModule,
+    modifier = Modifier
+        .shadow(8.dp)  // Add elevation
+        .background(Color.White),  // Override background
+    onClickModule = { /* ... */ }
+)
+```
+
+<Warning>
+  Be cautious when overriding the background color as it may conflict with the theme's color scheme and affect accessibility.
+</Warning>
+
+## Accessibility
+
+The component uses Material3's `NavigationBarItem` which includes:
+
+- Proper touch target sizes (minimum 48dp)
+- Content descriptions for screen readers
+- Keyboard navigation support
+- Focus indicators
+
+```kotlin
+Icon(
+    painter = painterResource(id = iconRes),
+    contentDescription = null,  // Handled by NavigationBarItem
+)
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Limit Items" icon="list">
+    Keep navigation items between 3-5 for optimal UX. Too many items reduce usability.
+  </Card>
+  <Card title="Consistent Icons" icon="icons">
+    Use consistent icon styles (all outlined or all filled) for visual harmony.
+  </Card>
+  <Card title="Clear Labels" icon="tag">
+    While this implementation uses icons only, consider adding text labels for clarity.
+  </Card>
+  <Card title="State Management" icon="toggle-on">
+    Always track and display the correct selected state to avoid user confusion.
+  </Card>
+</CardGroup>
+
+## Common Issues
+
+### Navigation Bar Not Showing
+
+```kotlin
+// Check that the screen has hasBottomBar = true
+ScreenWrapper(
+    showBottomBar = currentScreen.hasBottomBar,  // Must be true
+    bottomBar = { CptNavigationBar(...) }
+)
+```
+
+### Wrong Item Selected
+
+```kotlin
+// Ensure selectedModule matches current screen
+val currentSelectedModule by 
+    currentScreen.getCurrentSelectedModule()
+        .collectAsStateWithLifecycle()
+
+CptNavigationBar(
+    selectedModule = currentSelectedModule,  // Keep in sync
+    // ...
+)
+```
+
+## See Also
+
+- [CptTopBar](/api/components/top-bar) - Top app bar component
+- [ScreenWrapper](/api/components/screen-wrapper) - Layout wrapper managing bars
+- [AppNavigation](/api/app#appnavigation) - Main navigation setup

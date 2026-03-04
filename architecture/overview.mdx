@@ -1,0 +1,225 @@
+---
+title: Architecture overview
+description: Understand the high-level architecture of the Compose Project Template and how modules work together
+---
+
+The Compose Project Template follows **Clean Architecture** principles with a modular structure that separates concerns and ensures scalability. The architecture is divided into three main layers: **Presentation**, **Domain**, and **Data**.
+
+## Architectural layers
+
+The project implements a unidirectional data flow architecture where each layer has a specific responsibility and depends only on layers below it.
+
+<CardGroup cols={3}>
+  <Card title="Presentation" icon="mobile">
+    UI components, screens, and ViewModels built with Jetpack Compose
+  </Card>
+  <Card title="Domain" icon="circle-nodes">
+    Business logic, use cases, and domain models independent of frameworks
+  </Card>
+  <Card title="Data" icon="database">
+    Data sources, repositories, and external API integrations
+  </Card>
+</CardGroup>
+
+## Module structure
+
+The project is organized into multiple Gradle modules to enforce separation of concerns and enable parallel builds:
+
+```
+CPT/
+├── app/                    # Application entry point
+├── feature/                # Feature modules (UI layer)
+│   ├── home/
+│   ├── launcher/
+│   └── articledetail/
+├── domain/                 # Business logic layer
+│   ├── model/             # Business objects (Bo)
+│   ├── gateway/           # Repository interfaces
+│   └── useCase/           # Use case implementations
+├── data/                   # Data layer
+│   ├── source/            # Data source interfaces
+│   ├── repository/        # Repository implementations
+│   ├── remote/            # API data sources
+│   ├── local/             # Database data sources
+│   └── session/           # Preferences data sources
+├── common/                 # Pure Kotlin utilities
+├── commonAndroid/          # Android-specific shared code
+└── navigation/             # Navigation definitions
+```
+
+## Data flow
+
+The architecture enforces a clear data flow pattern:
+
+<Steps>
+  <Step title="User interaction">
+    User interacts with the UI (Composable screens)
+  </Step>
+  <Step title="ViewModel processing">
+    ViewModel receives the event and calls appropriate use cases
+  </Step>
+  <Step title="Business logic execution">
+    Use cases execute business logic and interact with gateways (repository interfaces)
+  </Step>
+  <Step title="Data retrieval">
+    Repositories coordinate between remote and local data sources
+  </Step>
+  <Step title="State update">
+    Data flows back through use cases to ViewModel, updating UI state
+  </Step>
+  <Step title="UI recomposition">
+    Composables observe state changes and recompose automatically
+  </Step>
+</Steps>
+
+## Dependency flow
+
+The architecture follows the **Dependency Rule**: dependencies only point inward toward the domain layer.
+
+```mermaid
+graph TD
+    A[feature modules] --> B[domain/useCase]
+    B --> C[domain/gateway]
+    C --> D[domain/model]
+    E[data/repository] --> C
+    E --> F[data/source]
+    G[data/remote] --> F
+    H[data/local] --> F
+    I[data/session] --> F
+    A --> J[commonAndroid]
+    B --> K[common]
+```
+
+<Info>
+  The domain layer has **no Android dependencies**, making business logic testable and portable.
+</Info>
+
+## Key architectural patterns
+
+### Repository pattern
+
+Repositories implement gateway interfaces and coordinate between multiple data sources:
+
+```kotlin
+class ArticleRepository(
+    private val remote: ArticleRemoteDataSource,
+    private val local: ArticleLocalDataSource,
+) : ArticleGateway {
+    override suspend fun getArticles(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo> = flowOf(remote.getArticles(limit, offset))
+    
+    override suspend fun getFavoriteArticles(): Flow<List<ArticleBo>> = 
+        flowOf(local.getFavoriteArticles())
+}
+```
+
+### Gateway (interface) pattern
+
+The domain layer defines gateway interfaces that the data layer implements:
+
+```kotlin
+interface ArticleGateway {
+    suspend fun getArticles(limit: Long, offset: Long): Flow<ArticleResponseBo>
+    suspend fun getArticleById(id: Long): Flow<ArticleBo>
+    suspend fun getFavoriteArticles(): Flow<List<ArticleBo>>
+    suspend fun saveFavoriteArticle(articleBo: ArticleBo)
+    suspend fun removeFavoriteArticle(articleBo: ArticleBo)
+    suspend fun isArticleFavorite(id: Long): Flow<Boolean>
+}
+```
+
+<Note>
+  Gateways are defined in the **domain layer** but implemented in the **data layer**, inverting the dependency direction.
+</Note>
+
+### Use case pattern
+
+Each use case encapsulates a single business operation:
+
+```kotlin
+interface GetArticlesUseCase {
+    suspend operator fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo>
+}
+
+class GetArticlesUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetArticlesUseCase {
+    override suspend fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo> = articleGateway.getArticles(limit, offset)
+}
+```
+
+### MVVM pattern
+
+Feature modules use the Model-View-ViewModel pattern with Jetpack Compose:
+
+```kotlin
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val getArticlesUseCase: GetArticlesUseCase,
+    private val getFavoriteArticlesUseCase: GetFavoriteArticlesUseCase,
+) : BaseViewModel<HomeUiState>() {
+    override val uiState: MutableStateFlow<UiState<HomeUiState>> = 
+        MutableStateFlow(value = UiState(data = HomeUiState()))
+    
+    private suspend fun getArticles() =
+        getArticlesUseCase(limit = 5L, offset = 0L).collectLatest { response ->
+            uiState.successState { currentUiState ->
+                currentUiState.copy(articles = response.results)
+            }
+        }
+}
+```
+
+## Benefits of this architecture
+
+<AccordionGroup>
+  <Accordion title="Testability">
+    - Pure domain logic without Android dependencies
+    - Easy mocking of interfaces for unit tests
+    - ViewModels testable without UI framework
+  </Accordion>
+  
+  <Accordion title="Maintainability">
+    - Clear separation of concerns
+    - Changes isolated to specific layers
+    - Easy to locate and modify features
+  </Accordion>
+  
+  <Accordion title="Scalability">
+    - Modular structure supports team collaboration
+    - Parallel builds with Gradle modules
+    - Easy to add new features without affecting existing code
+  </Accordion>
+  
+  <Accordion title="Flexibility">
+    - Swap implementations without changing business logic
+    - Support multiple data sources (API, database, cache)
+    - Framework-independent domain layer
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  **Never** let the domain layer depend on the data or presentation layers. This violates the Dependency Rule and breaks the architecture.
+</Warning>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Clean architecture" icon="layer-group" href="/architecture/clean-architecture">
+    Learn about clean architecture principles
+  </Card>
+  <Card title="Modules" icon="boxes-stacked" href="/architecture/modules">
+    Explore module organization
+  </Card>
+  <Card title="Dependency injection" icon="syringe" href="/architecture/dependency-injection">
+    Understand Hilt DI setup
+  </Card>
+</CardGroup>

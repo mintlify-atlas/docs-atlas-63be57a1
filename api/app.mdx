@@ -1,0 +1,207 @@
+---
+title: App Module
+description: Main application module containing the entry point, MainActivity, and navigation setup
+---
+
+The `app` module is the main application module that serves as the entry point for the Compose Project Template. It orchestrates the app's initialization, theme setup, and navigation graph.
+
+## Key Classes
+
+### App
+
+The application class annotated with `@HiltAndroidApp` for Hilt dependency injection.
+
+**Package:** `es.mobiledev.cpt`
+
+```kotlin
+@HiltAndroidApp
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+    }
+}
+```
+
+<ParamField path="Application" type="android.app.Application">
+  Base Android Application class providing application-level context
+</ParamField>
+
+<Note>
+  The `@HiltAndroidApp` annotation triggers Hilt's code generation and creates the application-level dependency container.
+</Note>
+
+---
+
+### MainActivity
+
+The single activity that hosts all Compose screens using Jetpack Navigation.
+
+**Package:** `es.mobiledev.cpt`
+
+**File:** `app/src/main/java/es/mobiledev/cpt/MainActivity.kt:13`
+
+```kotlin
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    private var navController: NavHostController? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            navController = rememberNavController()
+            navController?.let { safeNavController ->
+                CPTTheme {
+                    AppNavigation(
+                        navController = safeNavController
+                    )
+                }
+            }
+        }
+    }
+}
+```
+
+<ParamField path="navController" type="NavHostController?">
+  Nullable navigation controller for managing app navigation
+</ParamField>
+
+**Features:**
+- Edge-to-edge display support via `enableEdgeToEdge()`
+- Jetpack Compose UI with Material3 theme
+- Hilt dependency injection with `@AndroidEntryPoint`
+- Single-activity architecture
+
+---
+
+### AppNavigation
+
+Composable function that defines the main navigation graph of the application.
+
+**Package:** `es.mobiledev.cpt`
+
+**File:** `app/src/main/java/es/mobiledev/cpt/AppNavigation.kt:38`
+
+```kotlin
+@Composable
+fun AppNavigation(navController: NavHostController = rememberNavController())
+```
+
+<ParamField path="navController" type="NavHostController" default="rememberNavController()">
+  The NavHostController used to manage the app's navigation
+</ParamField>
+
+**Functionality:**
+- Manages navigation between screens (Launcher, Home, Test, ArticleDetail)
+- Controls visibility of TopBar and BottomBar based on current screen
+- Integrates with `ScreenWrapper` for consistent UI structure
+- Tracks current selected navigation module
+
+#### Navigation Routes
+
+The app supports the following navigation destinations:
+
+<ResponseField name="AppScreens.Launcher" type="object">
+  Initial launcher screen shown on app startup
+  - **hasTopBar:** false
+  - **hasBottomBar:** false
+</ResponseField>
+
+<ResponseField name="AppScreens.Home" type="object">
+  Main home screen displaying articles
+  - **hasTopBar:** true
+  - **hasBottomBar:** true
+</ResponseField>
+
+<ResponseField name="AppScreens.Test" type="object">
+  Test navigation screen
+  - **hasTopBar:** true
+  - **hasBottomBar:** true
+</ResponseField>
+
+<ResponseField name="AppScreens.ArticleDetail" type="object">
+  Article detail screen with article ID parameter
+  - **Parameter:** `id: Long`
+  - **hasTopBar:** true
+  - **hasBottomBar:** true
+</ResponseField>
+
+#### Usage Example
+
+```kotlin
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val navController = rememberNavController()
+            CPTTheme {
+                AppNavigation(navController = navController)
+            }
+        }
+    }
+}
+```
+
+#### Navigation Implementation
+
+```kotlin
+// Navigate to article detail
+navController.navigate(AppScreens.ArticleDetail(id = 123))
+
+// Navigate to home with backstack management
+navController.navigate(AppScreens.Home) {
+    popUpTo(AppScreens.Home) {
+        inclusive = true
+    }
+}
+```
+
+<Info>
+  The navigation graph uses type-safe navigation with Kotlin serialization. All screen routes are defined in the `navigation` module using sealed interfaces.
+</Info>
+
+## Theme Configuration
+
+The app module includes theme configuration files:
+
+- **Color.kt** - Material3 color scheme definitions
+- **Theme.kt** - CPTTheme composable with light/dark mode support
+- **Type.kt** - Typography definitions
+
+## Module Dependencies
+
+The app module depends on:
+
+```gradle
+- feature:home
+- feature:launcher
+- feature:articledetail
+- navigation
+- commonAndroid
+```
+
+## Build Configuration
+
+<Tabs>
+  <Tab title="Gradle">
+    ```kotlin
+    plugins {
+        id("com.android.application")
+        id("org.jetbrains.kotlin.android")
+        id("com.google.dagger.hilt.android")
+        id("org.jetbrains.kotlin.plugin.serialization")
+        id("org.jetbrains.kotlin.plugin.compose")
+    }
+    ```
+  </Tab>
+  <Tab title="Hilt Setup">
+    ```kotlin
+    @HiltAndroidApp
+    class App : Application()
+
+    @AndroidEntryPoint
+    class MainActivity : ComponentActivity()
+    ```
+  </Tab>
+</Tabs>

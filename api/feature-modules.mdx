@@ -1,0 +1,313 @@
+---
+title: Feature Modules
+description: Feature modules containing UI screens and business logic for home, launcher, and article detail
+---
+
+Feature modules encapsulate specific features of the application, following clean architecture principles. Each feature module is self-contained with its own screens, ViewModels, UI components, and state management.
+
+## Module Overview
+
+<CardGroup cols={3}>
+  <Card title="Home" icon="house" href="#home-feature">
+    Main screen displaying article list
+  </Card>
+  <Card title="Launcher" icon="rocket" href="#launcher-feature">
+    Splash screen and app initialization
+  </Card>
+  <Card title="Article Detail" icon="newspaper" href="#article-detail-feature">
+    Detailed view of individual articles
+  </Card>
+</CardGroup>
+
+---
+
+## Home Feature
+
+**Module:** `feature:home`
+
+**Package:** `es.mobiledev.feature.home`
+
+The home feature displays a list of favorite articles and handles navigation to article details.
+
+### HomeScreen
+
+**File:** `feature/home/src/main/java/es/mobiledev/feature/home/screen/HomeScreen.kt:16`
+
+```kotlin
+@Composable
+fun HomeScreen(
+    navigateToArticleDetail: (Long) -> Unit,
+)
+```
+
+<ParamField path="navigateToArticleDetail" type="(Long) -> Unit" required>
+  Callback function invoked when user taps an article, receives article ID as parameter
+</ParamField>
+
+**Features:**
+- Displays list of favorite articles
+- Lifecycle-aware data loading with `LifecycleStartEffect`
+- Loading state management
+- Navigation to article detail screen
+
+#### Usage Example
+
+```kotlin
+HomeScreen(
+    navigateToArticleDetail = { articleId ->
+        navController.navigate(AppScreens.ArticleDetail(articleId))
+    }
+)
+```
+
+### HomeViewModel
+
+**Package:** `es.mobiledev.feature.home.viewmodel`
+
+**Extends:** `BaseViewModel<HomeUiData>`
+
+Manages the home screen state and business logic.
+
+**Key Methods:**
+
+```kotlin
+fun getFavoriteArticles()
+fun onFavoriteClick(article: ArticleBo, isFavorite: Boolean)
+```
+
+<ResponseField name="getFavoriteArticles" type="function">
+  Loads the list of favorite articles from the repository
+</ResponseField>
+
+<ResponseField name="onFavoriteClick" type="function">
+  Toggles favorite status of an article
+  <ParamField path="article" type="ArticleBo" required>
+    The article to toggle
+  </ParamField>
+  <ParamField path="isFavorite" type="Boolean" required>
+    Current favorite status
+  </ParamField>
+</ResponseField>
+
+### HomeUiState
+
+```kotlin
+data class HomeUiData(
+    val articles: List<ArticleBo> = emptyList(),
+    val favoriteArticles: List<ArticleBo> = emptyList()
+)
+```
+
+<ResponseField name="articles" type="List<ArticleBo>" default="emptyList()">
+  List of all articles to display
+</ResponseField>
+
+<ResponseField name="favoriteArticles" type="List<ArticleBo>" default="emptyList()">
+  List of user's favorite articles
+</ResponseField>
+
+---
+
+## Launcher Feature
+
+**Module:** `feature:launcher`
+
+**Package:** `es.mobiledev.feature.launcher`
+
+The launcher feature handles the app's splash screen and initialization logic.
+
+### LauncherScreen
+
+**File:** `feature/launcher/src/main/java/es/mobiledev/feature/launcher/screen/LauncherScreen.kt:21`
+
+```kotlin
+@Composable
+fun LauncherScreen(
+    onLauncherFinished: () -> Unit,
+)
+```
+
+<ParamField path="onLauncherFinished" type="() -> Unit" required>
+  Callback invoked when launcher initialization is complete
+</ParamField>
+
+**Features:**
+- Displays splash screen with branded background
+- Performs app initialization tasks
+- Automatically navigates to home when complete
+- Uses `LaunchedEffect` for side effects
+
+#### Usage Example
+
+```kotlin
+LauncherScreen(
+    onLauncherFinished = {
+        navController.navigate(AppScreens.Home) {
+            popUpTo(AppScreens.Launcher) { inclusive = true }
+        }
+    }
+)
+```
+
+### LauncherViewModel
+
+**Package:** `es.mobiledev.feature.launcher.viewmodel`
+
+**Extends:** `BaseViewModel<LauncherUiData>`
+
+Manages launcher initialization logic and timing.
+
+### LauncherUiState
+
+```kotlin
+data class LauncherUiData(
+    val hasFinish: Boolean = false
+)
+```
+
+<ResponseField name="hasFinish" type="Boolean" default="false">
+  Flag indicating whether launcher initialization has completed
+</ResponseField>
+
+<Info>
+  The launcher screen typically saves the last open time and performs any necessary startup checks before transitioning to the main app.
+</Info>
+
+---
+
+## Article Detail Feature
+
+**Module:** `feature:articledetail`
+
+**Package:** `es.mobiledev.feature.articledetail`
+
+The article detail feature displays comprehensive information about a single article.
+
+### ArticleDetailScreen
+
+**File:** `feature/articledetail/src/main/java/es/mobiledev/feature/articledetail/screen/ArticleDetailScreen.kt:18`
+
+```kotlin
+@Composable
+fun ArticleDetailScreen()
+```
+
+**Features:**
+- Displays full article details including image, title, authors, and content
+- Custom bottom bar with article URL for sharing
+- Favorite toggle functionality
+- Loading state management
+- Retrieves article ID from navigation arguments
+
+#### Key Components
+
+<CodeGroup>
+
+```kotlin Screen Implementation
+ArticleDetailScreen(
+    bottomBar = {
+        uiState.data.article?.url?.let { safeUrl ->
+            ArticleDetailBottomBar(newsUrl = safeUrl)
+        }
+    }
+)
+```
+
+```kotlin Content Display
+ArticleDetailScreenContent(
+    article = safeArticle,
+    isFavorite = uiState.data.isFavorite,
+    onFavoriteClick = {
+        viewModel.onFavoriteClick(
+            article = safeArticle,
+            isFavorite = uiState.data.isFavorite
+        )
+    }
+)
+```
+
+</CodeGroup>
+
+### ArticleDetailViewModel
+
+**Package:** `es.mobiledev.feature.articledetail.viewmodel`
+
+**Extends:** `BaseViewModel<ArticleDetailUiData>`
+
+**Key Methods:**
+
+```kotlin
+fun loadArticle(id: Long)
+fun onFavoriteClick(article: ArticleBo, isFavorite: Boolean)
+```
+
+<ResponseField name="loadArticle" type="function">
+  Loads article details by ID from the repository
+  <ParamField path="id" type="Long" required>
+    The unique identifier of the article to load
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="onFavoriteClick" type="function">
+  Toggles the favorite status of the current article
+  <ParamField path="article" type="ArticleBo" required>
+    The article to toggle
+  </ParamField>
+  <ParamField path="isFavorite" type="Boolean" required>
+    Current favorite status
+  </ParamField>
+</ResponseField>
+
+### ArticleDetailUiState
+
+```kotlin
+data class ArticleDetailUiData(
+    val article: ArticleBo? = null,
+    val isFavorite: Boolean = false
+)
+```
+
+<ResponseField name="article" type="ArticleBo?" default="null">
+  The article being displayed, null while loading
+</ResponseField>
+
+<ResponseField name="isFavorite" type="Boolean" default="false">
+  Whether the current article is marked as favorite
+</ResponseField>
+
+### Article Detail Components
+
+The module includes specialized composables:
+
+- **ArticleDetailImage** - Hero image display
+- **ArticleDetailBody** - Article content and text
+- **ArticleDetailActionRow** - Actions like favorite, share
+- **ArticleDetailBottomBar** - Custom bottom bar with URL
+- **ArticleDetailScreenContent** - Main content wrapper
+
+## Feature Module Architecture
+
+All feature modules follow a consistent structure:
+
+```
+feature/{feature-name}/
+├── component/          # UI components specific to this feature
+├── screen/            # Main screen composables
+├── state/             # UI state data classes
+└── viewmodel/         # ViewModels for business logic
+```
+
+<Note>
+  Feature modules are independent and can be developed, tested, and maintained separately. They depend only on domain and common modules, never on other features.
+</Note>
+
+## Common Dependencies
+
+All feature modules depend on:
+
+```gradle
+- domain:model
+- domain:useCase
+- navigation
+- commonAndroid
+```

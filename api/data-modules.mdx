@@ -1,0 +1,554 @@
+---
+title: Data Modules
+description: Data layer modules for local storage, remote API, repositories, session management, and data sources
+---
+
+The data layer implements the domain layer's gateways and handles all data operations. It's organized into specialized modules for different data sources and concerns.
+
+## Module Overview
+
+<CardGroup cols={3}>
+  <Card title="Local" icon="database" href="#local-module">
+    Room database and local storage
+  </Card>
+  <Card title="Remote" icon="cloud" href="#remote-module">
+    Retrofit API and network calls
+  </Card>
+  <Card title="Repository" icon="folder" href="#repository-module">
+    Gateway implementations
+  </Card>
+</CardGroup>
+
+<CardGroup cols={2}>
+  <Card title="Session" icon="clock" href="#session-module">
+    DataStore preferences and session
+  </Card>
+  <Card title="Source" icon="code" href="#source-module">
+    Data source interfaces
+  </Card>
+</CardGroup>
+
+---
+
+## Local Module
+
+**Module:** `data:local`
+
+**Package:** `es.mobiledev.data.local`
+
+Handles local data persistence using Room database.
+
+### AppRoomDatabase
+
+Main Room database class for the application.
+
+```kotlin
+@Database(
+    entities = [ArticleDbo::class],
+    version = 1,
+    exportSchema = false
+)
+abstract class AppRoomDatabase : RoomDatabase() {
+    abstract fun articleDao(): ArticleDao
+}
+```
+
+<ParamField path="entities" type="Array<KClass<*>>">
+  Database entities: ArticleDbo
+</ParamField>
+
+<ParamField path="version" type="Int">
+  Database version: 1
+</ParamField>
+
+### ArticleDao
+
+**File:** `data/local/src/main/java/es/mobiledev/data/local/article/dao/ArticleDao.kt:11`
+
+Data Access Object for article operations.
+
+```kotlin
+@Dao
+interface ArticleDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveFavoriteArticle(article: ArticleDbo)
+
+    @Delete
+    suspend fun removeFavoriteArticle(article: ArticleDbo)
+
+    @Query("SELECT * FROM articles")
+    suspend fun getFavoriteArticles(): List<ArticleDbo>
+
+    @Query("SELECT * FROM articles WHERE id = :articleId")
+    suspend fun getFavoriteArticleById(articleId: Long): ArticleDbo?
+}
+```
+
+#### Methods
+
+<ResponseField name="saveFavoriteArticle" type="suspend function">
+  Inserts or replaces an article in the favorites table
+  <ParamField path="article" type="ArticleDbo" required>
+    Article database object to save
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="removeFavoriteArticle" type="suspend function">
+  Deletes an article from the favorites table
+  <ParamField path="article" type="ArticleDbo" required>
+    Article to remove
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="getFavoriteArticles" type="suspend function">
+  Retrieves all favorite articles
+  
+  **Returns:** `List<ArticleDbo>`
+</ResponseField>
+
+<ResponseField name="getFavoriteArticleById" type="suspend function">
+  Retrieves a specific favorite article by ID
+  <ParamField path="articleId" type="Long" required>
+    Article identifier
+  </ParamField>
+  **Returns:** `ArticleDbo?` - Article if found, null otherwise
+</ResponseField>
+
+### ArticleDbo
+
+Database entity for articles.
+
+```kotlin
+@Entity(tableName = "articles")
+data class ArticleDbo(
+    @PrimaryKey val id: Long,
+    val title: String,
+    val authors: String,  // JSON serialized
+    val url: String,
+    val imageUrl: String,
+    val newsSite: String,
+    val summary: String,
+    val publishedAt: String,
+    val updatedAt: String,
+)
+```
+
+<Info>
+  The "Dbo" suffix stands for "Database Object". These objects are separate from domain models (Bo) to maintain separation of concerns.
+</Info>
+
+### ArticleLocalDataSourceImpl
+
+Implementation of the local data source.
+
+```kotlin
+class ArticleLocalDataSourceImpl(
+    private val articleDao: ArticleDao
+) : ArticleLocalDataSource {
+    override suspend fun saveFavoriteArticle(article: ArticleBo) {
+        articleDao.saveFavoriteArticle(article.toDbo())
+    }
+
+    override suspend fun removeFavoriteArticle(article: ArticleBo) {
+        articleDao.removeFavoriteArticle(article.toDbo())
+    }
+
+    override suspend fun getFavoriteArticles(): List<ArticleBo> {
+        return articleDao.getFavoriteArticles().map { it.toBo() }
+    }
+
+    override suspend fun isArticleFavorite(id: Long): Boolean {
+        return articleDao.getFavoriteArticleById(id) != null
+    }
+}
+```
+
+---
+
+## Remote Module
+
+**Module:** `data:remote`
+
+**Package:** `es.mobiledev.data.remote`
+
+Handles network operations using Retrofit.
+
+### ArticleWs
+
+**File:** `data/remote/src/main/java/es/mobiledev/data/remote/article/ArticleWs.kt:9`
+
+Retrofit web service interface for article API.
+
+```kotlin
+interface ArticleWs {
+    @GET("articles")
+    suspend fun getArticles(
+        @Query("limit") limit: Long,
+        @Query("offset") offset: Long
+    ): ArticleResponseDto
+
+    @GET("articles/{id}/")
+    suspend fun getArticleById(
+        @Path("id") id: Long
+    ): ArticleDto
+}
+```
+
+#### Endpoints
+
+<ResponseField name="GET /articles" type="endpoint">
+  Retrieves paginated list of articles
+  
+  **Query Parameters:**
+  <ParamField path="limit" type="Long" required>
+    Maximum number of results
+  </ParamField>
+  <ParamField path="offset" type="Long" required>
+    Pagination offset
+  </ParamField>
+  
+  **Returns:** `ArticleResponseDto`
+</ResponseField>
+
+<ResponseField name="GET /articles/{id}/" type="endpoint">
+  Retrieves a single article by ID
+  
+  **Path Parameters:**
+  <ParamField path="id" type="Long" required>
+    Article identifier
+  </ParamField>
+  
+  **Returns:** `ArticleDto`
+</ResponseField>
+
+### ArticleDto
+
+Data Transfer Object for article API responses.
+
+```kotlin
+data class ArticleDto(
+    val id: Long,
+    val title: String,
+    val authors: List<AuthorDto>,
+    val url: String,
+    val imageUrl: String,
+    val newsSite: String,
+    val summary: String,
+    val publishedAt: String,
+    val updatedAt: String,
+)
+```
+
+<Info>
+  The "Dto" suffix stands for "Data Transfer Object". These objects represent the API's JSON structure and are mapped to domain models (Bo) before reaching the domain layer.
+</Info>
+
+### ArticleResponseDto
+
+Paginated response wrapper.
+
+```kotlin
+data class ArticleResponseDto(
+    val results: List<ArticleDto>,
+    val count: Int,
+    val next: String?,
+    val previous: String?
+)
+```
+
+### AuthorDto & SocialsDto
+
+<CodeGroup>
+
+```kotlin AuthorDto
+data class AuthorDto(
+    val name: String,
+    val socials: SocialsDto?
+)
+```
+
+```kotlin SocialsDto
+data class SocialsDto(
+    val twitter: String?,
+    val linkedin: String?,
+    val instagram: String?
+)
+```
+
+</CodeGroup>
+
+### ArticleRemoteDataSourceImpl
+
+Implementation of the remote data source.
+
+```kotlin
+class ArticleRemoteDataSourceImpl(
+    private val articleWs: ArticleWs
+) : ArticleRemoteDataSource {
+    override suspend fun getArticles(
+        limit: Long,
+        offset: Long
+    ): ArticleResponseBo {
+        return articleWs.getArticles(limit, offset).toBo()
+    }
+
+    override suspend fun getArticleById(id: Long): ArticleBo {
+        return articleWs.getArticleById(id).toBo()
+    }
+}
+```
+
+---
+
+## Repository Module
+
+**Module:** `data:repository`
+
+**Package:** `es.mobiledev.data.repository`
+
+Implements domain gateways by coordinating local and remote data sources.
+
+### ArticleRepository
+
+**File:** `data/repository/src/main/java/es/mobiledev/data/repository/article/ArticleRepository.kt:11`
+
+Implements `ArticleGateway` interface.
+
+```kotlin
+class ArticleRepository(
+    private val remote: ArticleRemoteDataSource,
+    private val local: ArticleLocalDataSource,
+) : ArticleGateway {
+    override suspend fun getArticles(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo> = 
+        flowOf(remote.getArticles(limit = limit, offset = offset))
+
+    override suspend fun getArticleById(id: Long): Flow<ArticleBo> = 
+        flowOf(remote.getArticleById(id = id))
+
+    override suspend fun getFavoriteArticles(): Flow<List<ArticleBo>> = 
+        flowOf(local.getFavoriteArticles())
+
+    override suspend fun saveFavoriteArticle(articleBo: ArticleBo) = 
+        local.saveFavoriteArticle(articleBo)
+
+    override suspend fun removeFavoriteArticle(articleBo: ArticleBo) = 
+        local.removeFavoriteArticle(articleBo)
+
+    override suspend fun isArticleFavorite(id: Long) = 
+        flowOf(local.isArticleFavorite(id))
+}
+```
+
+<Note>
+  The repository pattern abstracts data sources from the domain layer. It decides whether to fetch from local cache or remote API, handling data synchronization transparently.
+</Note>
+
+### PreferencesRepository
+
+Implements `PreferencesGateway` interface.
+
+```kotlin
+class PreferencesRepository(
+    private val preferencesDataSource: PreferencesDataSource
+) : PreferencesGateway {
+    override suspend fun saveLastOpenTime(timeInMillis: Long) {
+        preferencesDataSource.saveLastOpenTime(timeInMillis)
+    }
+
+    override suspend fun getLastOpenTime(): Long {
+        return preferencesDataSource.getLastOpenTime()
+    }
+}
+```
+
+---
+
+## Session Module
+
+**Module:** `data:session`
+
+**Package:** `es.mobiledev.data.session`
+
+Handles user session and app preferences using DataStore.
+
+### PreferencesDataSourceImpl
+
+**File:** `data/session/src/main/java/es/mobiledev/data/session/PreferencesDataSourceImpl.kt:11`
+
+Implements preferences storage using Jetpack DataStore.
+
+```kotlin
+class PreferencesDataSourceImpl(
+    private val preferences: DataStore<Preferences>
+) : PreferencesDataSource {
+    override suspend fun saveLastOpenTime(timeInMillis: Long) {
+        preferences.savePreference(
+            key = PrefKeys.LAST_OPEN_TIME,
+            value = timeInMillis
+        )
+    }
+
+    override suspend fun getLastOpenTime(): Long =
+        preferences.getPreference(
+            key = PrefKeys.LAST_OPEN_TIME,
+            defaultValue = LAST_OPEN_TIME_DEFAULT_VALUE
+        )
+}
+```
+
+### PrefKeys
+
+Preference key constants.
+
+```kotlin
+object PrefKeys {
+    val LAST_OPEN_TIME = longPreferencesKey("last_open_time")
+}
+```
+
+### SessionConstants
+
+```kotlin
+const val SESSION_DATASTORE_NAME = "session_preferences"
+const val LAST_OPEN_TIME_DEFAULT_VALUE = 0L
+```
+
+<Info>
+  DataStore is the modern replacement for SharedPreferences, providing type-safe, asynchronous data storage.
+</Info>
+
+---
+
+## Source Module
+
+**Module:** `data:source`
+
+**Package:** `es.mobiledev.data.source`
+
+Defines interfaces for data sources, implemented by local and remote modules.
+
+### ArticleLocalDataSource
+
+**File:** `data/source/src/main/java/es/mobiledev/data/source/article/ArticleLocalDataSource.kt:5`
+
+```kotlin
+interface ArticleLocalDataSource {
+    suspend fun saveFavoriteArticle(article: ArticleBo)
+    suspend fun removeFavoriteArticle(article: ArticleBo)
+    suspend fun getFavoriteArticles(): List<ArticleBo>
+    suspend fun isArticleFavorite(id: Long): Boolean
+}
+```
+
+### ArticleRemoteDataSource
+
+**File:** `data/source/src/main/java/es/mobiledev/data/source/article/ArticleRemoteDataSource.kt:6`
+
+```kotlin
+interface ArticleRemoteDataSource {
+    suspend fun getArticles(
+        limit: Long,
+        offset: Long
+    ): ArticleResponseBo
+
+    suspend fun getArticleById(id: Long): ArticleBo
+}
+```
+
+### PreferencesDataSource
+
+```kotlin
+interface PreferencesDataSource {
+    suspend fun saveLastOpenTime(timeInMillis: Long)
+    suspend fun getLastOpenTime(): Long
+}
+```
+
+<Note>
+  Data source interfaces provide an additional layer of abstraction, making it easy to swap implementations (e.g., switching from Room to SQLDelight) without affecting repositories.
+</Note>
+
+## Data Flow Architecture
+
+```mermaid
+graph TD
+    A[Domain Layer] -->|Uses| B[Gateway Interface]
+    B -->|Implemented by| C[Repository]
+    C -->|Delegates to| D[Remote DataSource]
+    C -->|Delegates to| E[Local DataSource]
+    D -->|Uses| F[Retrofit API]
+    E -->|Uses| G[Room Database]
+    C -->|Delegates to| H[Preferences DataSource]
+    H -->|Uses| I[DataStore]
+```
+
+## Dependency Injection
+
+<Tabs>
+  <Tab title="Local Module">
+    ```kotlin
+    @Module
+    @InstallIn(SingletonComponent::class)
+    object LocalModule {
+        @Provides
+        @Singleton
+        fun provideAppDatabase(
+            @ApplicationContext context: Context
+        ): AppRoomDatabase {
+            return Room.databaseBuilder(
+                context,
+                AppRoomDatabase::class.java,
+                "cpt_database"
+            ).build()
+        }
+
+        @Provides
+        fun provideArticleDao(
+            database: AppRoomDatabase
+        ): ArticleDao = database.articleDao()
+    }
+    ```
+  </Tab>
+  <Tab title="Remote Module">
+    ```kotlin
+    @Module
+    @InstallIn(SingletonComponent::class)
+    object RemoteModule {
+        @Provides
+        @Singleton
+        fun provideRetrofit(): Retrofit {
+            return Retrofit.Builder()
+                .baseUrl(BASE_URL)
+                .addConverterFactory(
+                    GsonConverterFactory.create()
+                )
+                .build()
+        }
+
+        @Provides
+        fun provideArticleWs(
+            retrofit: Retrofit
+        ): ArticleWs = retrofit.create(ArticleWs::class.java)
+    }
+    ```
+  </Tab>
+  <Tab title="Repository Module">
+    ```kotlin
+    @Module
+    @InstallIn(SingletonComponent::class)
+    object RepositoryModule {
+        @Provides
+        @Singleton
+        fun provideArticleGateway(
+            remote: ArticleRemoteDataSource,
+            local: ArticleLocalDataSource
+        ): ArticleGateway {
+            return ArticleRepository(remote, local)
+        }
+    }
+    ```
+  </Tab>
+</Tabs>

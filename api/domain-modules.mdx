@@ -1,0 +1,458 @@
+---
+title: Domain Modules
+description: Domain layer modules containing business models, gateways, and use cases
+---
+
+The domain layer represents the core business logic of the application, independent of any framework or UI concerns. It follows clean architecture principles and defines the business rules through models, gateways, and use cases.
+
+## Module Overview
+
+<CardGroup cols={3}>
+  <Card title="Model" icon="cube" href="#model-module">
+    Business objects and domain models
+  </Card>
+  <Card title="Gateway" icon="door-open" href="#gateway-module">
+    Repository interfaces and contracts
+  </Card>
+  <Card title="Use Case" icon="gears" href="#usecase-module">
+    Business logic and application use cases
+  </Card>
+</CardGroup>
+
+---
+
+## Model Module
+
+**Module:** `domain:model`
+
+**Package:** `es.mobiledev.domain.model`
+
+Defines the core business objects (Business Objects - Bo) used throughout the application.
+
+### ArticleBo
+
+**File:** `domain/model/src/main/java/es/mobiledev/domain/model/article/ArticleBo.kt:3`
+
+Represents an article in the domain layer.
+
+```kotlin
+data class ArticleBo(
+    val id: Long,
+    val title: String,
+    val authors: List<AuthorBo>,
+    val url: String,
+    val imageUrl: String,
+    val newsSite: String,
+    val summary: String,
+    val publishedAt: String,
+    val updatedAt: String,
+)
+```
+
+<ParamField path="id" type="Long" required>
+  Unique identifier for the article
+</ParamField>
+
+<ParamField path="title" type="String" required>
+  Article title
+</ParamField>
+
+<ParamField path="authors" type="List<AuthorBo>" required>
+  List of article authors with their information
+</ParamField>
+
+<ParamField path="url" type="String" required>
+  URL to the full article
+</ParamField>
+
+<ParamField path="imageUrl" type="String" required>
+  URL to the article's featured image
+</ParamField>
+
+<ParamField path="newsSite" type="String" required>
+  Source news site name
+</ParamField>
+
+<ParamField path="summary" type="String" required>
+  Brief summary or excerpt of the article
+</ParamField>
+
+<ParamField path="publishedAt" type="String" required>
+  ISO 8601 formatted publication timestamp
+</ParamField>
+
+<ParamField path="updatedAt" type="String" required>
+  ISO 8601 formatted last update timestamp
+</ParamField>
+
+### AuthorBo
+
+**File:** `domain/model/src/main/java/es/mobiledev/domain/model/article/AuthorBo.kt:3`
+
+Represents an article author.
+
+```kotlin
+data class AuthorBo(
+    val name: String,
+    val socials: SocialsBo?,
+)
+```
+
+<ParamField path="name" type="String" required>
+  Author's full name
+</ParamField>
+
+<ParamField path="socials" type="SocialsBo?">
+  Optional social media links for the author
+</ParamField>
+
+### SocialsBo
+
+Represents social media links.
+
+```kotlin
+data class SocialsBo(
+    val twitter: String?,
+    val linkedin: String?,
+    val instagram: String?
+)
+```
+
+### ArticleResponseBo
+
+Wrapper for paginated article responses.
+
+```kotlin
+data class ArticleResponseBo(
+    val results: List<ArticleBo>,
+    val count: Int,
+    val next: String?,
+    val previous: String?
+)
+```
+
+<ResponseField name="results" type="List<ArticleBo>" required>
+  List of articles in the current page
+</ResponseField>
+
+<ResponseField name="count" type="Int" required>
+  Total number of articles available
+</ResponseField>
+
+<ResponseField name="next" type="String?">
+  URL for the next page of results, null if last page
+</ResponseField>
+
+<ResponseField name="previous" type="String?">
+  URL for the previous page of results, null if first page
+</ResponseField>
+
+<Info>
+  The "Bo" suffix stands for "Business Object" and distinguishes domain models from DTOs (Data Transfer Objects) and DBOs (Database Objects).
+</Info>
+
+---
+
+## Gateway Module
+
+**Module:** `domain:gateway`
+
+**Package:** `es.mobiledev.domain.gateway`
+
+Defines interfaces (gateways) that describe how the domain layer interacts with external systems. These interfaces are implemented by the data layer.
+
+### ArticleGateway
+
+**File:** `domain/gateway/src/main/java/es/mobiledev/domain/gateway/article/ArticleGateway.kt:7`
+
+Interface defining operations for article data access.
+
+```kotlin
+interface ArticleGateway {
+    suspend fun getArticles(
+        limit: Long,
+        offset: Long,
+    ): Flow<ArticleResponseBo>
+
+    suspend fun getArticleById(
+        id: Long
+    ): Flow<ArticleBo>
+
+    suspend fun getFavoriteArticles(): Flow<List<ArticleBo>>
+
+    suspend fun saveFavoriteArticle(articleBo: ArticleBo)
+
+    suspend fun removeFavoriteArticle(articleBo: ArticleBo)
+
+    suspend fun isArticleFavorite(id: Long): Flow<Boolean>
+}
+```
+
+#### Methods
+
+<ResponseField name="getArticles" type="suspend function">
+  Retrieves a paginated list of articles
+  <ParamField path="limit" type="Long" required>
+    Maximum number of articles to return
+  </ParamField>
+  <ParamField path="offset" type="Long" required>
+    Number of articles to skip for pagination
+  </ParamField>
+  **Returns:** `Flow<ArticleResponseBo>` - Flow emitting article response with pagination info
+</ResponseField>
+
+<ResponseField name="getArticleById" type="suspend function">
+  Retrieves a single article by its ID
+  <ParamField path="id" type="Long" required>
+    Unique article identifier
+  </ParamField>
+  **Returns:** `Flow<ArticleBo>` - Flow emitting the requested article
+</ResponseField>
+
+<ResponseField name="getFavoriteArticles" type="suspend function">
+  Retrieves all articles marked as favorites by the user
+  
+  **Returns:** `Flow<List<ArticleBo>>` - Flow emitting list of favorite articles
+</ResponseField>
+
+<ResponseField name="saveFavoriteArticle" type="suspend function">
+  Adds an article to the user's favorites
+  <ParamField path="articleBo" type="ArticleBo" required>
+    Article to mark as favorite
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="removeFavoriteArticle" type="suspend function">
+  Removes an article from the user's favorites
+  <ParamField path="articleBo" type="ArticleBo" required>
+    Article to remove from favorites
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="isArticleFavorite" type="suspend function">
+  Checks if an article is in the user's favorites
+  <ParamField path="id" type="Long" required>
+    Article identifier to check
+  </ParamField>
+  **Returns:** `Flow<Boolean>` - Flow emitting true if article is favorited
+</ResponseField>
+
+### PreferencesGateway
+
+**Package:** `es.mobiledev.domain.gateway.preferences`
+
+Interface for user preferences and app settings.
+
+```kotlin
+interface PreferencesGateway {
+    suspend fun saveLastOpenTime(timeInMillis: Long)
+    suspend fun getLastOpenTime(): Long
+}
+```
+
+<Note>
+  Gateways follow the Gateway pattern (similar to Repository pattern) and define the contract between domain and data layers. This enables dependency inversion and makes the domain layer testable.
+</Note>
+
+---
+
+## UseCase Module
+
+**Module:** `domain:useCase`
+
+**Package:** `es.mobiledev.domain.usecase`
+
+Encapsulates specific business logic operations. Each use case represents a single business action.
+
+### GetArticlesUseCase
+
+**File:** `domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/GetArticlesUseCase.kt:7`
+
+Retrieves a paginated list of articles.
+
+```kotlin
+interface GetArticlesUseCase {
+    suspend operator fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo>
+}
+
+class GetArticlesUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetArticlesUseCase {
+    override suspend fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo> = 
+        articleGateway.getArticles(limit = limit, offset = offset)
+}
+```
+
+<ParamField path="limit" type="Long" required>
+  Maximum number of articles to retrieve
+</ParamField>
+
+<ParamField path="offset" type="Long" required>
+  Pagination offset
+</ParamField>
+
+**Returns:** `Flow<ArticleResponseBo>`
+
+### GetArticleByIdUseCase
+
+**File:** `domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/GetArticleByIdUseCase.kt:7`
+
+Retrieves a specific article by ID.
+
+```kotlin
+interface GetArticleByIdUseCase {
+    suspend operator fun invoke(
+        id: Long,
+    ): Flow<ArticleBo>
+}
+
+class GetArticleByIdUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetArticleByIdUseCase {
+    override suspend fun invoke(
+        id: Long,
+    ): Flow<ArticleBo> = articleGateway.getArticleById(id = id)
+}
+```
+
+<ParamField path="id" type="Long" required>
+  Unique identifier of the article
+</ParamField>
+
+**Returns:** `Flow<ArticleBo>`
+
+### GetFavoriteArticlesUseCase
+
+Retrieves all favorite articles.
+
+```kotlin
+interface GetFavoriteArticlesUseCase {
+    suspend operator fun invoke(): Flow<List<ArticleBo>>
+}
+```
+
+**Returns:** `Flow<List<ArticleBo>>`
+
+### SaveOrRemoveFavoriteArticleUseCase
+
+Toggles an article's favorite status.
+
+```kotlin
+interface SaveOrRemoveFavoriteArticleUseCase {
+    suspend operator fun invoke(
+        article: ArticleBo,
+        isFavorite: Boolean
+    )
+}
+```
+
+<ParamField path="article" type="ArticleBo" required>
+  The article to toggle
+</ParamField>
+
+<ParamField path="isFavorite" type="Boolean" required>
+  Current favorite status (will be toggled)
+</ParamField>
+
+### IsArticleFavoriteUseCase
+
+Checks if an article is favorited.
+
+```kotlin
+interface IsArticleFavoriteUseCase {
+    suspend operator fun invoke(id: Long): Flow<Boolean>
+}
+```
+
+<ParamField path="id" type="Long" required>
+  Article identifier to check
+</ParamField>
+
+**Returns:** `Flow<Boolean>`
+
+### Preferences Use Cases
+
+<CodeGroup>
+
+```kotlin GetLastOpenTimeUseCase
+interface GetLastOpenTimeUseCase {
+    suspend operator fun invoke(): Long
+}
+```
+
+```kotlin SaveLastOpenTimeUseCase
+interface SaveLastOpenTimeUseCase {
+    suspend operator fun invoke(timeInMillis: Long)
+}
+```
+
+</CodeGroup>
+
+## Use Case Pattern
+
+<Tabs>
+  <Tab title="Interface">
+    ```kotlin
+    interface GetArticlesUseCase {
+        suspend operator fun invoke(
+            limit: Long,
+            offset: Long
+        ): Flow<ArticleResponseBo>
+    }
+    ```
+  </Tab>
+  <Tab title="Implementation">
+    ```kotlin
+    class GetArticlesUseCaseImpl(
+        private val articleGateway: ArticleGateway,
+    ) : GetArticlesUseCase {
+        override suspend fun invoke(
+            limit: Long,
+            offset: Long
+        ): Flow<ArticleResponseBo> = 
+            articleGateway.getArticles(limit, offset)
+    }
+    ```
+  </Tab>
+  <Tab title="Usage">
+    ```kotlin
+    class HomeViewModel(
+        private val getArticles: GetArticlesUseCase
+    ) : BaseViewModel<HomeUiData>() {
+        fun loadArticles() {
+            viewModelScope.launch {
+                getArticles(limit = 20, offset = 0)
+                    .collect { response ->
+                        // Handle articles
+                    }
+            }
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Info>
+  Use cases implement the `operator fun invoke()` pattern, allowing them to be called like functions. This provides a clean API: `useCase(params)` instead of `useCase.execute(params)`.
+</Info>
+
+## Dependency Injection
+
+Use cases are provided via Hilt modules:
+
+```kotlin
+@Module
+@InstallIn(ViewModelComponent::class)
+object UseCaseModule {
+    @Provides
+    fun provideGetArticlesUseCase(
+        articleGateway: ArticleGateway
+    ): GetArticlesUseCase = GetArticlesUseCaseImpl(articleGateway)
+}
+```

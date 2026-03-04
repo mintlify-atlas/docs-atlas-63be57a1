@@ -1,80 +1,248 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart guide
+description: Get started with the Compose Project Template in minutes by cloning, configuring, and running your first Android app
 ---
 
-## Get started in three steps
+This guide will help you set up and run the Compose Project Template on your local machine. You'll have a fully functional Android app running in less than 10 minutes.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, ensure you have the following installed:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- **Android Studio** (latest stable version recommended)
+- **JDK 11** or higher
+- **Git** for cloning the repository
+- **Android SDK 26** or higher
 
-### Step 2: Deploy your changes
+<Note>
+The template targets Android API 36 but maintains compatibility with API 26+, ensuring support for approximately 95% of Android devices.
+</Note>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
+## Getting started
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the project from GitHub to your local machine:
+
+    ```bash
+    git clone https://github.com/Vasylenko-S-A/Compose-Project-Template.git
+    cd Compose-Project-Template
+    ```
+  </Step>
+
+  <Step title="Open in Android Studio">
+    Launch Android Studio and select **File > Open**, then navigate to the cloned directory and open it.
+
+    <Info>
+    Wait for Android Studio to finish indexing and downloading dependencies. This may take a few minutes on first launch.
+    </Info>
+  </Step>
+
+  <Step title="Configure your app">
+    Customize the application by editing `buildSrc/src/main/java/es/mobiledev/buildsrc/AppConfig.kt`:
+
+    ```kotlin buildSrc/src/main/java/es/mobiledev/buildsrc/AppConfig.kt
+    object AppConfig {
+        const val applicationId = "com.yourcompany.yourapp"
+        const val namespace = "com.yourcompany.yourapp"
+        const val applicationName = "Your App Name"
+        const val versionCode = 1
+        const val versionName = "1.0.0"
+        const val compileSdkVersion = 36
+        const val targetSdkVersion = 36
+        const val minSdkVersion = 26
+        const val testRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    ```
+
+    <Accordion title="Configuration parameters explained">
+      - **applicationId**: Your unique application identifier (reverse domain notation)
+      - **namespace**: Package namespace for generated resources
+      - **applicationName**: Display name shown in the app launcher
+      - **versionCode**: Integer version for internal tracking (increment for each release)
+      - **versionName**: User-facing version string (e.g., "1.0.0")
+      - **compileSdkVersion**: Android SDK version to compile against
+      - **targetSdkVersion**: Android version your app is designed for
+      - **minSdkVersion**: Minimum Android version required to run your app
+      - **testRunner**: Test instrumentation runner class
+    </Accordion>
+
+    After modifying `AppConfig.kt`, sync your project:
+    - Click **File > Sync Project with Gradle Files**
+    - Or click the **Sync** button in the notification bar
+  </Step>
+
+  <Step title="Build and run">
+    You can run the app using either an emulator or physical device:
+
+    <CodeGroup>
+      ```bash Gradle command
+      ./gradlew assembleDebug
+      ```
+
+      ```bash Install on device
+      ./gradlew installDebug
+      ```
+
+      ```bash Run tests
+      ./gradlew test
+      ```
+    </CodeGroup>
+
+    Or simply click the **Run** button (▶️) in Android Studio and select your target device.
+
+    <Warning>
+    The project includes ktlint checks that run before building. If you encounter formatting errors, run `./gradlew ktlintFormat` to auto-fix them.
+    </Warning>
+  </Step>
+</Steps>
+
+## Verify your installation
+
+Once the app launches, you should see:
+
+1. A **splash screen** (from the launcher feature)
+2. The **home screen** with a bottom navigation bar
+3. Sample articles displayed in a list
+
+These components demonstrate the multi-module architecture working together.
+
+## Project configuration files
+
+The template uses several key configuration files:
+
+<CardGroup cols={2}>
+  <Card title="settings.gradle.kts" icon="gear">
+    Defines all modules in the project. Located at the root, it includes all feature, data, domain, and shared modules.
+  </Card>
+
+  <Card title="gradle.properties" icon="file">
+    Contains project-wide Gradle settings including JVM memory allocation and AndroidX configuration.
+  </Card>
+
+  <Card title="build.gradle.kts" icon="box">
+    Root build file that defines shared dependencies and configurations across all modules.
+  </Card>
+
+  <Card title="AppConfig.kt" icon="code">
+    Centralized configuration for app identity, versioning, and SDK versions used by all modules.
+  </Card>
+</CardGroup>
+
+## Common issues and solutions
+
+<Accordion title="Build fails with 'AppConfig cannot be resolved'">
+  This occurs when buildSrc hasn't compiled yet. Solution:
+
+  1. Clean and rebuild buildSrc: `./gradlew :buildSrc:clean :buildSrc:build`
+  2. Sync project with Gradle files
+  3. Invalidate caches: **File > Invalidate Caches / Restart**
 </Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Accordion title="Ktlint formatting errors">
+  The project enforces Kotlin code style. If builds fail due to formatting:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  ```bash
+  # Auto-fix formatting issues
+  ./gradlew ktlintFormat
 
-### Step 3: Go live
+  # Check formatting without fixing
+  ./gradlew ktlintCheck
+  ```
+</Accordion>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
+<Accordion title="Dependency resolution fails">
+  If Gradle can't resolve dependencies:
+
+  1. Check your internet connection
+  2. Clear Gradle cache: `rm -rf ~/.gradle/caches/`
+  3. Sync project: **File > Sync Project with Gradle Files**
+  4. Ensure you're using a compatible Gradle version (check `gradle/wrapper/gradle-wrapper.properties`)
+</Accordion>
+
+<Accordion title="Hilt compilation errors">
+  If you see errors related to Hilt dependency injection:
+
+  1. Ensure all modules using Hilt have the plugin: `alias(libs.plugins.hilt)`
+  2. Clean and rebuild: `./gradlew clean build`
+  3. Check that your Application class is annotated with `@HiltAndroidApp`
+  4. Verify activities using Hilt are annotated with `@AndroidEntryPoint`
+</Accordion>
+
+<Accordion title="Module not found errors">
+  If Android Studio can't find project modules:
+
+  1. Verify the module exists in `settings.gradle.kts`
+  2. Check that you're using the correct accessor: `projects.feature.home` not `project(":feature:home")`
+  3. Enable type-safe project accessors (already enabled in template)
+  4. Sync project with Gradle files
 </Accordion>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
+Now that you have the template running, explore these resources:
 
 <CardGroup cols={2}>
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Learn about the multi-module architecture and how modules interact
+  </Card>
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+  <Card title="Architecture overview" icon="sitemap" href="/architecture/overview">
+    Understand the Clean Architecture principles used in this template
+  </Card>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+  <Card title="Module organization" icon="plus" href="/architecture/modules">
+    Learn about module organization and adding new modules
+  </Card>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Navigation" icon="route" href="/features/navigation">
+    Learn how type-safe navigation works across modules
+  </Card>
 </CardGroup>
 
+## Development workflow
+
+Here's a typical development workflow with this template:
+
+<Steps>
+  <Step title="Create a feature branch">
+    ```bash
+    git checkout -b feature/your-feature-name
+    ```
+  </Step>
+
+  <Step title="Add your feature module">
+    Create a new module under `feature/` or modify existing ones.
+  </Step>
+
+  <Step title="Run ktlint before committing">
+    ```bash
+    ./gradlew ktlintFormat ktlintCheck
+    ```
+  </Step>
+
+  <Step title="Run tests">
+    ```bash
+    ./gradlew test
+    ```
+  </Step>
+
+  <Step title="Commit and push">
+    ```bash
+    git add .
+    git commit -m "feat: add your feature description"
+    git push origin feature/your-feature-name
+    ```
+  </Step>
+</Steps>
+
+## Additional resources
+
+- [Official Android Jetpack Compose Documentation](https://developer.android.com/jetpack/compose)
+- [Hilt Dependency Injection Guide](https://developer.android.com/training/dependency-injection/hilt-android)
+- [Kotlin Coroutines Documentation](https://kotlinlang.org/docs/coroutines-overview.html)
+- [Android Architecture Components](https://developer.android.com/topic/libraries/architecture)
+
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+Need help? Check the [GitHub repository](https://github.com/Vasylenko-S-A/Compose-Project-Template) for issues, discussions, and updates.
 </Note>

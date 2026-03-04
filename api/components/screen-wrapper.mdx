@@ -1,0 +1,542 @@
+---
+title: ScreenWrapper & BaseScreen
+description: Layout wrapper components for consistent screen structure with edge-to-edge design
+---
+
+The `ScreenWrapper` and `BaseScreen` components provide foundational layout structures for screens in the Compose Project Template. They implement edge-to-edge design, manage system bars, and provide consistent UI patterns.
+
+## Overview
+
+**Package:** `es.mobiledev.commonandroid.ui.base`
+
+**Module:** `commonAndroid`
+
+Two complementary components for different screen needs:
+
+- **ScreenWrapper** - Edge-to-edge layout with conditional bars (navigation-level)
+- **BaseScreen** - Full-featured screen with loading state (feature-level)
+
+<CardGroup cols={2}>
+  <Card title="ScreenWrapper" icon="window-maximize" href="#screenwrapper">
+    App-level layout wrapper for navigation
+  </Card>
+  <Card title="BaseScreen" icon="rectangle-wide" href="#basescreen">
+    Feature-level screen with loading support
+  </Card>
+</CardGroup>
+
+---
+
+## ScreenWrapper
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/base/ScreenWrapper.kt:40`
+
+Implements the basic structure for edge-to-edge design with conditional top and bottom bars.
+
+### API Reference
+
+```kotlin
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreenWrapper(
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = EmptyComposable,
+    bottomBar: @Composable () -> Unit = EmptyComposable,
+    showTopAppBar: Boolean = false,
+    showBottomBar: Boolean = false,
+    content: @Composable (PaddingValues) -> Unit = { EmptyComposable },
+)
+```
+
+### Parameters
+
+<ParamField path="modifier" type="Modifier" default="Modifier">
+  Modifier applied to the root Scaffold container
+</ParamField>
+
+<ParamField path="topBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Composable function to provide the top bar content (typically `CptTopBar`)
+</ParamField>
+
+<ParamField path="bottomBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Composable function to provide the bottom bar content (typically `CptNavigationBar`)
+</ParamField>
+
+<ParamField path="showTopAppBar" type="Boolean" default="false">
+  Controls whether the top bar is visible
+</ParamField>
+
+<ParamField path="showBottomBar" type="Boolean" default="false">
+  Controls whether the bottom bar is visible
+</ParamField>
+
+<ParamField path="content" type="@Composable (PaddingValues) -> Unit" default="{ EmptyComposable }">
+  Screen content lambda that receives PaddingValues for proper inset handling
+</ParamField>
+
+### Window Insets Management
+
+The component intelligently manages window insets based on bar visibility:
+
+<ResponseField name="Both Bars Visible" type="WindowInsets">
+  `WindowInsets.systemBars` - Handles both status bar and navigation bar insets
+</ResponseField>
+
+<ResponseField name="Only Top Bar" type="WindowInsets">
+  `WindowInsets.statusBars` - Handles only status bar insets
+</ResponseField>
+
+<ResponseField name="Only Bottom Bar" type="WindowInsets">
+  `WindowInsets.navigationBars` - Handles only navigation bar insets
+</ResponseField>
+
+<ResponseField name="No Bars" type="WindowInsets">
+  `WindowInsets()` - Empty insets for full edge-to-edge content
+</ResponseField>
+
+### Implementation
+
+```kotlin
+Scaffold(
+    topBar = {
+        if (showTopAppBar) {
+            topBar()
+        }
+    },
+    bottomBar = {
+        if (showBottomBar) {
+            bottomBar()
+        }
+    },
+    contentWindowInsets = when {
+        showTopAppBar && showBottomBar -> WindowInsets.systemBars
+        showTopAppBar -> WindowInsets.statusBars
+        showBottomBar -> WindowInsets.navigationBars
+        else -> WindowInsets()
+    },
+    modifier = modifier.fillMaxSize(),
+) { paddingValues ->
+    content(paddingValues)
+}
+```
+
+### Usage Examples
+
+#### In App Navigation
+
+```kotlin
+@Composable
+fun AppNavigation(navController: NavHostController) {
+    var currentScreen: AppScreens by remember { 
+        mutableStateOf(AppScreens.Launcher) 
+    }
+    val showTopAppBar by remember { 
+        derivedStateOf { currentScreen.hasTopBar } 
+    }
+    val showBottomBar by remember { 
+        derivedStateOf { currentScreen.hasBottomBar } 
+    }
+
+    ScreenWrapper(
+        topBar = { CptTopBar() },
+        bottomBar = {
+            CptNavigationBar(
+                selectedModule = currentScreen.module,
+                onClickModule = { screen ->
+                    navController.navigate(screen)
+                }
+            )
+        },
+        showTopAppBar = showTopAppBar,
+        showBottomBar = showBottomBar,
+    ) { paddingValues ->
+        NavHost(
+            navController = navController,
+            startDestination = AppScreens.Launcher,
+            modifier = Modifier
+                .consumeWindowInsets(paddingValues)
+                .padding(paddingValues)
+        ) {
+            // Navigation graph
+        }
+    }
+}
+```
+
+#### Dynamic Bar Visibility
+
+```kotlin
+@Composable
+fun DynamicScreen(fullscreen: Boolean) {
+    ScreenWrapper(
+        topBar = { CptTopBar() },
+        bottomBar = { CptNavigationBar(/* ... */) },
+        showTopAppBar = !fullscreen,
+        showBottomBar = !fullscreen,
+    ) { paddingValues ->
+        if (fullscreen) {
+            // Full screen content
+            VideoPlayer(modifier = Modifier.fillMaxSize())
+        } else {
+            // Normal content with padding
+            Content(modifier = Modifier.padding(paddingValues))
+        }
+    }
+}
+```
+
+---
+
+## BaseScreen
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/base/BaseScreen.kt:39`
+
+Provides a feature-level screen component with built-in loading state management.
+
+### API Reference
+
+```kotlin
+@Composable
+fun BaseScreen(
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    topBar: @Composable () -> Unit = EmptyComposable,
+    bottomBar: @Composable () -> Unit = EmptyComposable,
+    content: @Composable (PaddingValues) -> Unit = {},
+)
+```
+
+### Parameters
+
+<ParamField path="modifier" type="Modifier" default="Modifier">
+  Modifier applied to the root Scaffold container
+</ParamField>
+
+<ParamField path="isLoading" type="Boolean" default="false">
+  Flag indicating whether to show loading indicator instead of content
+</ParamField>
+
+<ParamField path="topBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Composable function for top bar content (typically `TopAppBar`)
+</ParamField>
+
+<ParamField path="bottomBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Composable function for bottom bar content
+</ParamField>
+
+<ParamField path="content" type="@Composable (PaddingValues) -> Unit" default="{}">
+  Screen content lambda that receives PaddingValues for proper layout
+</ParamField>
+
+### Loading State
+
+When `isLoading = true`, the component displays a centered `CircularProgressIndicator` instead of the content:
+
+```kotlin
+if (isLoading) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+} else {
+    content(paddingValues)
+}
+```
+
+### Usage Examples
+
+#### Feature Screen with ViewModel
+
+```kotlin
+@Composable
+fun HomeScreen(
+    navigateToArticleDetail: (Long) -> Unit,
+) {
+    val viewModel: HomeViewModel = hiltViewModel()
+    val uiState by viewModel.getUiState().collectAsStateWithLifecycle()
+
+    BaseScreen(
+        isLoading = uiState.isLoading,
+    ) { paddingValues ->
+        HomeScreenContent(
+            uiState = uiState.data,
+            onNavigateToDetail = navigateToArticleDetail,
+            modifier = Modifier.padding(paddingValues),
+        )
+    }
+}
+```
+
+#### With Custom Top Bar
+
+```kotlin
+@Composable
+fun ArticleDetailScreen() {
+    val viewModel: ArticleDetailViewModel = hiltViewModel()
+    val uiState by viewModel.getUiState().collectAsStateWithLifecycle()
+
+    BaseScreen(
+        isLoading = uiState.isLoading,
+        topBar = {
+            TopAppBar(
+                title = { Text("Article Details") },
+                navigationIcon = {
+                    IconButton(onClick = { /* Back */ }) {
+                        Icon(Icons.Default.ArrowBack, "Back")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            uiState.data.article?.url?.let { url ->
+                ArticleDetailBottomBar(newsUrl = url)
+            }
+        },
+    ) { paddingValues ->
+        uiState.data.article?.let { article ->
+            ArticleDetailScreenContent(
+                article = article,
+                modifier = Modifier.padding(paddingValues),
+            )
+        }
+    }
+}
+```
+
+#### Without Loading State
+
+```kotlin
+@Composable
+fun LauncherScreen() {
+    BaseScreen { paddingValues ->
+        LauncherScreenContent(
+            modifier = Modifier
+                .fillMaxSize()
+                .paint(
+                    painter = painterResource(R.drawable.launcher_background),
+                    contentScale = ContentScale.Crop,
+                )
+                .padding(paddingValues),
+        )
+    }
+}
+```
+
+---
+
+## Comparison
+
+<Tabs>
+  <Tab title="ScreenWrapper">
+    **Use for:**
+    - App-level navigation setup
+    - Conditional bar visibility based on route
+    - Edge-to-edge design implementation
+    - Window insets management
+
+    **Features:**
+    - Smart window insets handling
+    - Conditional bar display
+    - Navigation-aware layout
+
+    ```kotlin
+    ScreenWrapper(
+        topBar = { CptTopBar() },
+        bottomBar = { CptNavigationBar(/*...*/) },
+        showTopAppBar = currentScreen.hasTopBar,
+        showBottomBar = currentScreen.hasBottomBar,
+    ) { paddingValues ->
+        NavHost(/*...*/) {
+            // Screens
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="BaseScreen">
+    **Use for:**
+    - Individual feature screens
+    - Screens with loading states
+    - Screens with dynamic bars
+    - ViewModel integration
+
+    **Features:**
+    - Built-in loading indicator
+    - ViewModel state handling
+    - Automatic padding management
+
+    ```kotlin
+    BaseScreen(
+        isLoading = uiState.isLoading,
+        topBar = { CustomTopBar() },
+    ) { paddingValues ->
+        ScreenContent(
+            modifier = Modifier.padding(paddingValues)
+        )
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Integration with BaseViewModel
+
+Both components work seamlessly with `BaseViewModel` and `UiState`:
+
+```kotlin
+data class UiState<T>(
+    val data: T,
+    val isLoading: Boolean = false
+)
+
+abstract class BaseViewModel<T> : ViewModel() {
+    protected abstract val uiState: MutableStateFlow<UiState<T>>
+    fun getUiState(): StateFlow<UiState<T>> = uiState.asStateFlow()
+}
+
+@Composable
+fun MyScreen() {
+    val viewModel: MyViewModel = hiltViewModel()
+    val uiState by viewModel.getUiState().collectAsStateWithLifecycle()
+
+    BaseScreen(
+        isLoading = uiState.isLoading,  // Direct binding
+    ) { paddingValues ->
+        ContentView(
+            data = uiState.data,
+            modifier = Modifier.padding(paddingValues)
+        )
+    }
+}
+```
+
+## Edge-to-Edge Design
+
+Both components support Android's edge-to-edge design:
+
+```kotlin
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()  // Enable edge-to-edge
+        setContent {
+            CPTTheme {
+                ScreenWrapper(
+                    // Handles system bars automatically
+                    topBar = { CptTopBar() },
+                    bottomBar = { CptNavigationBar(/*...*/) },
+                    showTopAppBar = true,
+                    showBottomBar = true,
+                ) { paddingValues ->
+                    // Content with proper insets
+                }
+            }
+        }
+    }
+}
+```
+
+<Info>
+  The `contentWindowInsets` parameter in `ScreenWrapper` automatically manages system bar overlays, ensuring content doesn't extend behind system UI.
+</Info>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use ScreenWrapper at App Level" icon="sitemap">
+    Place `ScreenWrapper` at the navigation level to manage global bars consistently.
+  </Card>
+  <Card title="Use BaseScreen in Features" icon="layer-group">
+    Use `BaseScreen` within feature modules for individual screens with loading states.
+  </Card>
+  <Card title="Apply Padding Correctly" icon="ruler-combined">
+    Always apply the provided `paddingValues` to avoid content being hidden behind bars.
+  </Card>
+  <Card title="Combine with consumeWindowInsets" icon="window">
+    Use `consumeWindowInsets()` in navigation hosts to prevent double padding.
+  </Card>
+</CardGroup>
+
+### Padding Best Practices
+
+<Tabs>
+  <Tab title="Correct">
+    ```kotlin
+    BaseScreen { paddingValues ->
+        Column(
+            modifier = Modifier.padding(paddingValues)  // ✓ Apply padding
+        ) {
+            // Content
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Incorrect">
+    ```kotlin
+    BaseScreen { paddingValues ->
+        Column(
+            modifier = Modifier  // ✗ Missing padding
+        ) {
+            // Content will be hidden behind bars!
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="With Scroll">
+    ```kotlin
+    BaseScreen { paddingValues ->
+        LazyColumn(
+            contentPadding = paddingValues  // ✓ Use contentPadding
+        ) {
+            items(list) { item ->
+                // Items
+            }
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Preview Support
+
+Both components include preview functions:
+
+```kotlin
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+@Preview
+private fun ScreenWrapperPreview() {
+    MaterialTheme {
+        ScreenWrapper(
+            topBar = { CptTopBar() },
+            bottomBar = {
+                CptNavigationBar(
+                    selectedModule = NavigationModule.HOME,
+                    modifier = Modifier,
+                    onClickModule = { },
+                )
+            },
+        ) { paddingValues ->
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+            ) {
+                Text("Hello Android!")
+            }
+        }
+    }
+}
+```
+
+## See Also
+
+- [CptTopBar](/api/components/top-bar) - Top app bar component
+- [CptNavigationBar](/api/components/navigation-bar) - Bottom navigation bar
+- [BaseViewModel](/api/common-modules#baseviewmodel) - ViewModel base class
+- [AppNavigation](/api/app#appnavigation) - Navigation setup

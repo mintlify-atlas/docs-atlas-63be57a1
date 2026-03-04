@@ -1,0 +1,445 @@
+---
+title: Common Modules
+description: Shared utilities, extensions, and base classes for common and Android-specific functionality
+---
+
+Common modules provide reusable utilities, extensions, and base classes shared across the application. They are divided into platform-agnostic (`common`) and Android-specific (`commonAndroid`) modules.
+
+## Module Overview
+
+<CardGroup cols={2}>
+  <Card title="Common" icon="gear" href="#common-module">
+    Platform-agnostic utilities and extensions
+  </Card>
+  <Card title="Common Android" icon="android" href="#commonandroid-module">
+    Android-specific UI components and utilities
+  </Card>
+</CardGroup>
+
+---
+
+## Common Module
+
+**Module:** `common`
+
+**Package:** `es.mobiledev.common`
+
+Provides platform-agnostic utilities, extensions, and common constants.
+
+### String Extensions
+
+**File:** `common/src/main/java/es/mobiledev/common/extensions/StringExtensions.kt`
+
+Extension functions for safe string parsing.
+
+```kotlin
+fun String.toSafeInt(): Int?
+fun String.toSafeLong(): Long?
+fun String.toLocalDate(): LocalDate?
+```
+
+#### toSafeInt()
+
+<ResponseField name="toSafeInt" type="extension function">
+  Safely converts a string to an integer, returning null on failure
+  
+  **Returns:** `Int?` - Parsed integer or null if parsing fails
+</ResponseField>
+
+**Usage:**
+
+```kotlin
+val age = "25".toSafeInt() // Returns 25
+val invalid = "abc".toSafeInt() // Returns null
+```
+
+#### toSafeLong()
+
+<ResponseField name="toSafeLong" type="extension function">
+  Safely converts a string to a long, returning null on failure
+  
+  **Returns:** `Long?` - Parsed long or null if parsing fails
+</ResponseField>
+
+**Usage:**
+
+```kotlin
+val timestamp = "1640995200000".toSafeLong() // Returns 1640995200000L
+val invalid = "xyz".toSafeLong() // Returns null
+```
+
+#### toLocalDate()
+
+<ResponseField name="toLocalDate" type="extension function">
+  Parses a string to LocalDate using the app's date pattern format
+  
+  **Returns:** `LocalDate?` - Parsed date or null if parsing fails
+</ResponseField>
+
+**Usage:**
+
+```kotlin
+val date = "2024-03-15".toLocalDate()
+if (date != null) {
+    println("Year: ${date.year}")
+}
+```
+
+<Info>
+  These extensions use try-catch blocks internally, making null checks cleaner than explicit exception handling.
+</Info>
+
+### Date Extensions
+
+**Package:** `es.mobiledev.common.extensions`
+
+Extension functions for date manipulation.
+
+```kotlin
+fun LocalDate.toFormattedString(): String
+fun Long.toLocalDate(): LocalDate
+```
+
+### AppDispatchers
+
+**File:** `common/src/main/java/es/mobiledev/common/util/AppDispatchers.kt:5`
+
+Wrapper class for coroutine dispatchers, enabling testability.
+
+```kotlin
+class AppDispatchers(
+    val main: CoroutineDispatcher,
+    val default: CoroutineDispatcher,
+    val io: CoroutineDispatcher,
+)
+```
+
+<ParamField path="main" type="CoroutineDispatcher" required>
+  Dispatcher for UI operations (Main thread)
+</ParamField>
+
+<ParamField path="default" type="CoroutineDispatcher" required>
+  Dispatcher for CPU-intensive work
+</ParamField>
+
+<ParamField path="io" type="CoroutineDispatcher" required>
+  Dispatcher for IO operations (network, database)
+</ParamField>
+
+**Usage:**
+
+```kotlin
+class MyRepository(
+    private val dispatchers: AppDispatchers
+) {
+    suspend fun loadData() = withContext(dispatchers.io) {
+        // Perform IO operation
+    }
+}
+```
+
+<Note>
+  Using `AppDispatchers` instead of `Dispatchers` directly allows injecting test dispatchers in unit tests.
+</Note>
+
+### CommonConstants
+
+```kotlin
+const val DATE_PATTERN_FORMAT = "yyyy-MM-dd"
+const val DATE_TIME_PATTERN_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+```
+
+---
+
+## CommonAndroid Module
+
+**Module:** `commonAndroid`
+
+**Package:** `es.mobiledev.commonandroid`
+
+Provides Android-specific base classes, UI components, and utilities.
+
+### Base Classes
+
+#### BaseViewModel
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/base/BaseViewModel.kt:17`
+
+Base ViewModel class with built-in state management.
+
+```kotlin
+abstract class BaseViewModel<T> : ViewModel() {
+    protected abstract val uiState: MutableStateFlow<UiState<T>>
+
+    fun getUiState(): StateFlow<UiState<T>> = uiState.asStateFlow()
+
+    fun MutableStateFlow<UiState<T>>.updateState(block: (T) -> T)
+    fun MutableStateFlow<UiState<T>>.loadingState()
+    fun MutableStateFlow<UiState<T>>.successState(block: (T) -> T)
+}
+```
+
+<ParamField path="T" type="generic type" required>
+  Type parameter for the UI state data
+</ParamField>
+
+**Methods:**
+
+<ResponseField name="getUiState" type="function">
+  Returns the UI state as a read-only StateFlow
+  
+  **Returns:** `StateFlow<UiState<T>>`
+</ResponseField>
+
+<ResponseField name="updateState" type="extension function">
+  Updates the data within the current UI state
+  <ParamField path="block" type="(T) -> T" required>
+    Lambda that transforms current state to new state
+  </ParamField>
+</ResponseField>
+
+<ResponseField name="loadingState" type="extension function">
+  Sets the UI state to loading
+</ResponseField>
+
+<ResponseField name="successState" type="extension function">
+  Sets the UI state to success and updates the data
+  <ParamField path="block" type="(T) -> T" required>
+    Lambda that transforms current state to new state
+  </ParamField>
+</ResponseField>
+
+**Usage Example:**
+
+```kotlin
+class HomeViewModel(
+    private val getArticles: GetArticlesUseCase
+) : BaseViewModel<HomeUiData>() {
+    override val uiState = MutableStateFlow(
+        UiState(data = HomeUiData())
+    )
+
+    fun loadArticles() {
+        viewModelScope.launch {
+            uiState.loadingState()
+            try {
+                getArticles(limit = 20, offset = 0)
+                    .collect { response ->
+                        uiState.successState { currentData ->
+                            currentData.copy(
+                                articles = response.results
+                            )
+                        }
+                    }
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+}
+```
+
+#### UiState
+
+Wrapper class for UI state with loading indicator.
+
+```kotlin
+data class UiState<T>(
+    val data: T,
+    val isLoading: Boolean = false
+)
+```
+
+<ResponseField name="data" type="T" required>
+  The actual UI data
+</ResponseField>
+
+<ResponseField name="isLoading" type="Boolean" default="false">
+  Loading indicator flag
+</ResponseField>
+
+#### BaseScreen
+
+**File:** `commonAndroid/src/main/java/es/mobiledev/commonandroid/ui/base/BaseScreen.kt:39`
+
+Base composable for screens with built-in loading state.
+
+```kotlin
+@Composable
+fun BaseScreen(
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    topBar: @Composable () -> Unit = EmptyComposable,
+    bottomBar: @Composable () -> Unit = EmptyComposable,
+    content: @Composable (PaddingValues) -> Unit = {},
+)
+```
+
+<ParamField path="modifier" type="Modifier" default="Modifier">
+  Modifier to be applied to the screen
+</ParamField>
+
+<ParamField path="isLoading" type="Boolean" default="false">
+  Whether to show loading indicator
+</ParamField>
+
+<ParamField path="topBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Top app bar content
+</ParamField>
+
+<ParamField path="bottomBar" type="@Composable () -> Unit" default="EmptyComposable">
+  Bottom bar content
+</ParamField>
+
+<ParamField path="content" type="@Composable (PaddingValues) -> Unit" default="{}">
+  Screen content receiving padding values
+</ParamField>
+
+**Features:**
+- Automatic loading indicator display
+- Scaffold-based layout
+- Padding management for top/bottom bars
+
+**Usage:**
+
+```kotlin
+@Composable
+fun MyScreen() {
+    val viewModel: MyViewModel = hiltViewModel()
+    val uiState by viewModel.getUiState().collectAsStateWithLifecycle()
+
+    BaseScreen(
+        isLoading = uiState.isLoading,
+        topBar = { TopAppBar(title = { Text("My Screen") }) }
+    ) { paddingValues ->
+        Column(modifier = Modifier.padding(paddingValues)) {
+            // Screen content
+        }
+    }
+}
+```
+
+### UI Components
+
+#### ArticleItem
+
+Composable for displaying article list items.
+
+```kotlin
+@Composable
+fun ArticleItem(
+    article: ArticleBo,
+    isFavorite: Boolean,
+    onArticleClick: (Long) -> Unit,
+    onFavoriteClick: (ArticleBo, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+)
+```
+
+#### CPTButton
+
+Custom styled button component.
+
+```kotlin
+@Composable
+fun CPTButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+)
+```
+
+### Utilities
+
+#### ComposableUtils
+
+```kotlin
+val EmptyComposable: @Composable () -> Unit = {}
+```
+
+#### IntentUtils
+
+Helper functions for Android intents.
+
+```kotlin
+fun Context.openUrl(url: String)
+fun Context.shareText(text: String)
+```
+
+#### TimeUtils
+
+Time formatting and manipulation utilities.
+
+```kotlin
+fun Long.toFormattedTime(): String
+fun getCurrentTimeMillis(): Long
+```
+
+## Architecture Benefits
+
+<Tabs>
+  <Tab title="Common Module">
+    **Platform Agnostic**
+    - No Android dependencies
+    - Pure Kotlin code
+    - Reusable across platforms
+    - Easy to unit test
+
+    ```kotlin
+    // Can be used in any Kotlin project
+    val id = "123".toSafeLong()
+    ```
+  </Tab>
+  <Tab title="CommonAndroid Module">
+    **Android Specific**
+    - Compose UI components
+    - Android Context utilities
+    - ViewModel base classes
+    - Material3 integration
+
+    ```kotlin
+    // Android-specific features
+    class MyViewModel : BaseViewModel<MyUiData>()
+    ```
+  </Tab>
+</Tabs>
+
+## Dependency Graph
+
+```mermaid
+graph TD
+    A[App Module] --> B[CommonAndroid]
+    C[Feature Modules] --> B
+    B --> D[Common]
+    E[Domain Modules] --> D
+    F[Data Modules] --> D
+```
+
+<Info>
+  The separation between `common` and `commonAndroid` follows the principle of least dependency. Pure business logic depends only on `common`, while UI code uses `commonAndroid`.
+</Info>
+
+## Module Dependencies
+
+<CodeGroup>
+
+```gradle Common Module
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+}
+```
+
+```gradle CommonAndroid Module
+dependencies {
+    implementation project(":common")
+    implementation project(":navigation")
+    
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose"
+    implementation "androidx.compose.runtime:runtime"
+}
+```
+
+</CodeGroup>

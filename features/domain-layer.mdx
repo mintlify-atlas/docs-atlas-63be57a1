@@ -1,0 +1,439 @@
+---
+title: Domain layer
+description: Implement business logic with use cases, domain models, and gateway interfaces
+---
+
+The domain layer encapsulates business logic and defines contracts for data access. It contains use cases that orchestrate operations, domain models representing business entities, and gateway interfaces that define data operations without implementation details.
+
+## Domain architecture
+
+The domain layer is organized into three key modules:
+
+- **domain/model** - Business objects (BOs) representing core entities
+- **domain/gateway** - Interfaces defining data access contracts
+- **domain/useCase** - Business logic implementations
+
+<Info>
+  The domain layer is framework-agnostic and contains pure Kotlin code with no Android dependencies.
+</Info>
+
+## Domain models (Business Objects)
+
+Business objects represent core entities with all necessary business data:
+
+```kotlin domain/model/src/main/java/es/mobiledev/domain/model/article/ArticleBo.kt
+data class ArticleBo(
+    val id: Long,
+    val title: String,
+    val authors: List<AuthorBo>,
+    val url: String,
+    val imageUrl: String,
+    val newsSite: String,
+    val summary: String,
+    val publishedAt: String,
+    val updatedAt: String,
+)
+```
+
+<Note>
+  The "Bo" suffix (Business Object) distinguishes domain models from DTOs (network) and DBOs (database).
+</Note>
+
+### Related models
+
+Complex entities reference other domain models:
+
+<CodeGroup>
+```kotlin Author
+// domain/model/src/main/java/es/mobiledev/domain/model/article/AuthorBo.kt
+data class AuthorBo(
+    val name: String,
+    val socials: SocialsBo,
+)
+```
+
+```kotlin Socials
+// domain/model/src/main/java/es/mobiledev/domain/model/article/SocialsBo.kt
+data class SocialsBo(
+    val twitter: String?,
+    val instagram: String?,
+    val website: String?,
+)
+```
+
+```kotlin Response wrapper
+// domain/model/src/main/java/es/mobiledev/domain/model/article/ArticleResponseBo.kt
+data class ArticleResponseBo(
+    val count: Long,
+    val next: String?,
+    val previous: String?,
+    val results: List<ArticleBo>,
+)
+```
+</CodeGroup>
+
+## Gateway interfaces
+
+Gateways define contracts for data access without implementation details:
+
+```kotlin domain/gateway/src/main/java/es/mobiledev/domain/gateway/article/ArticleGateway.kt
+interface ArticleGateway {
+    suspend fun getArticles(
+        limit: Long,
+        offset: Long,
+    ): Flow<ArticleResponseBo>
+
+    suspend fun getArticleById(
+        id: Long
+    ): Flow<ArticleBo>
+
+    suspend fun getFavoriteArticles(): Flow<List<ArticleBo>>
+
+    suspend fun saveFavoriteArticle(articleBo: ArticleBo)
+
+    suspend fun removeFavoriteArticle(articleBo: ArticleBo)
+
+    suspend fun isArticleFavorite(id: Long): Flow<Boolean>
+}
+```
+
+<Accordion title="Gateway pattern benefits">
+The gateway pattern provides several advantages:
+- **Testability**: Easy to mock for unit tests
+- **Flexibility**: Swap implementations without changing business logic
+- **Separation**: Domain layer doesn't depend on data layer details
+- **Contract clarity**: Clear definition of required operations
+</Accordion>
+
+### Preferences gateway
+
+Gateways handle different data types:
+
+```kotlin domain/gateway/src/main/java/es/mobiledev/domain/gateway/preferences/PreferencesGateway.kt
+interface PreferencesGateway {
+    suspend fun getLastOpenTime(): Flow<Long>
+    suspend fun saveLastOpenTime(time: Long)
+}
+```
+
+## Use cases
+
+Use cases encapsulate single business operations with clear inputs and outputs:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/GetArticlesUseCase.kt
+interface GetArticlesUseCase {
+    suspend operator fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo>
+}
+
+class GetArticlesUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetArticlesUseCase {
+    override suspend fun invoke(
+        limit: Long,
+        offset: Long
+    ): Flow<ArticleResponseBo> = 
+        articleGateway.getArticles(limit = limit, offset = offset)
+}
+```
+
+<Info>
+  The `operator fun invoke()` allows calling use cases like functions: `getArticlesUseCase(limit, offset)`.
+</Info>
+
+## Use case patterns
+
+### Simple pass-through use case
+
+Delegates directly to the gateway:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/GetArticleByIdUseCase.kt
+interface GetArticleByIdUseCase {
+    suspend operator fun invoke(id: Long): Flow<ArticleBo>
+}
+
+class GetArticleByIdUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetArticleByIdUseCase {
+    override suspend fun invoke(id: Long): Flow<ArticleBo> = 
+        articleGateway.getArticleById(id = id)
+}
+```
+
+### Business logic use case
+
+Applies business rules and coordinates multiple operations:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/SaveOrRemoveFavoriteArticleUseCase.kt
+interface SaveOrRemoveFavoriteArticleUseCase {
+    suspend operator fun invoke(article: ArticleBo, isFavorite: Boolean)
+}
+
+class SaveOrRemoveFavoriteArticleUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : SaveOrRemoveFavoriteArticleUseCase {
+    override suspend fun invoke(
+        article: ArticleBo,
+        isFavorite: Boolean
+    ) {
+        if (isFavorite) {
+            articleGateway.saveFavoriteArticle(article)
+        } else {
+            articleGateway.removeFavoriteArticle(article)
+        }
+    }
+}
+```
+
+### Query use case
+
+Returns processed data:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/IsArticleFavoriteUseCase.kt
+interface IsArticleFavoriteUseCase {
+    suspend operator fun invoke(id: Long): Flow<Boolean>
+}
+
+class IsArticleFavoriteUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : IsArticleFavoriteUseCase {
+    override suspend fun invoke(id: Long): Flow<Boolean> = 
+        articleGateway.isArticleFavorite(id)
+}
+```
+
+### Collection use case
+
+Retrieves lists of entities:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/article/GetFavoriteArticlesUseCase.kt
+interface GetFavoriteArticlesUseCase {
+    suspend operator fun invoke(): Flow<List<ArticleBo>>
+}
+
+class GetFavoriteArticlesUseCaseImpl(
+    private val articleGateway: ArticleGateway,
+) : GetFavoriteArticlesUseCase {
+    override suspend fun invoke(): Flow<List<ArticleBo>> = 
+        articleGateway.getFavoriteArticles()
+}
+```
+
+## Dependency injection
+
+Register use cases with Hilt for dependency injection:
+
+```kotlin domain/useCase/src/main/java/es/mobiledev/domain/usecase/di/UseCaseModule.kt
+@Module
+@InstallIn(ViewModelComponent::class)
+object UseCaseModule {
+    @Provides
+    fun provideGetArticlesUseCase(
+        articleGateway: ArticleGateway,
+    ): GetArticlesUseCase = GetArticlesUseCaseImpl(articleGateway)
+
+    @Provides
+    fun provideGetArticleByIdUseCase(
+        articleGateway: ArticleGateway,
+    ): GetArticleByIdUseCase = GetArticleByIdUseCaseImpl(articleGateway)
+
+    @Provides
+    fun provideGetFavoriteArticlesUseCase(
+        articleGateway: ArticleGateway,
+    ): GetFavoriteArticlesUseCase = GetFavoriteArticlesUseCaseImpl(articleGateway)
+
+    @Provides
+    fun provideSaveOrRemoveFavoriteArticleUseCase(
+        articleGateway: ArticleGateway,
+    ): SaveOrRemoveFavoriteArticleUseCase = 
+        SaveOrRemoveFavoriteArticleUseCaseImpl(articleGateway)
+
+    @Provides
+    fun provideIsArticleFavoriteUseCase(
+        articleGateway: ArticleGateway,
+    ): IsArticleFavoriteUseCase = IsArticleFavoriteUseCaseImpl(articleGateway)
+}
+```
+
+<Steps>
+  <Step title="Define module">
+    Create a Hilt module installed in `ViewModelComponent` for ViewModel injection.
+  </Step>
+  
+  <Step title="Provide implementations">
+    Each use case interface gets a provider function returning its implementation.
+  </Step>
+  
+  <Step title="Inject dependencies">
+    Hilt automatically injects gateway dependencies into use case constructors.
+  </Step>
+  
+  <Step title="Use in ViewModels">
+    ViewModels can now inject use cases through constructor parameters.
+  </Step>
+</Steps>
+
+## Using use cases in ViewModels
+
+Inject and call use cases from presentation layer:
+
+```kotlin
+class HomeViewModel(
+    private val getFavoriteArticlesUseCase: GetFavoriteArticlesUseCase,
+    private val saveOrRemoveFavoriteUseCase: SaveOrRemoveFavoriteArticleUseCase,
+) : BaseViewModel<HomeUiData>() {
+    
+    fun getFavoriteArticles() {
+        viewModelScope.launch {
+            uiState.loadingState()
+            getFavoriteArticlesUseCase()
+                .collect { articles ->
+                    uiState.successState { currentData ->
+                        currentData.copy(articles = articles)
+                    }
+                }
+        }
+    }
+    
+    fun onFavoriteClick(article: ArticleBo, isFavorite: Boolean) {
+        viewModelScope.launch {
+            saveOrRemoveFavoriteUseCase(article, isFavorite)
+            getFavoriteArticles() // Refresh list
+        }
+    }
+}
+```
+
+## Complex business logic example
+
+Combine multiple use cases for complex operations:
+
+```kotlin
+interface SyncArticlesUseCase {
+    suspend operator fun invoke(): Flow<Result<Unit>>
+}
+
+class SyncArticlesUseCaseImpl(
+    private val getArticlesUseCase: GetArticlesUseCase,
+    private val getFavoriteArticlesUseCase: GetFavoriteArticlesUseCase,
+    private val saveLastSyncTimeUseCase: SaveLastSyncTimeUseCase,
+) : SyncArticlesUseCase {
+    override suspend fun invoke(): Flow<Result<Unit>> = flow {
+        try {
+            // Fetch latest articles
+            getArticlesUseCase(limit = 50, offset = 0)
+                .collect { response ->
+                    // Get current favorites
+                    getFavoriteArticlesUseCase()
+                        .collect { favorites ->
+                            val favoriteIds = favorites.map { it.id }
+                            
+                            // Mark favorites in new articles
+                            val updated = response.results.map { article ->
+                                article.copy(
+                                    isFavorite = favoriteIds.contains(article.id)
+                                )
+                            }
+                            
+                            // Save sync timestamp
+                            saveLastSyncTimeUseCase(System.currentTimeMillis())
+                            
+                            emit(Result.success(Unit))
+                        }
+                }
+        } catch (e: Exception) {
+            emit(Result.failure(e))
+        }
+    }
+}
+```
+
+<Warning>
+  Complex use cases should still maintain single responsibility. If a use case becomes too large, consider breaking it into smaller, focused use cases.
+</Warning>
+
+## Testing use cases
+
+Use cases are easy to test with mocked gateways:
+
+```kotlin
+class GetArticlesUseCaseTest {
+    private val mockGateway = mockk<ArticleGateway>()
+    private val useCase = GetArticlesUseCaseImpl(mockGateway)
+    
+    @Test
+    fun `invoke returns articles from gateway`() = runTest {
+        // Given
+        val expectedArticles = listOf(
+            ArticleBo(id = 1, title = "Test", ...)
+        )
+        coEvery { 
+            mockGateway.getArticles(any(), any()) 
+        } returns flowOf(ArticleResponseBo(results = expectedArticles))
+        
+        // When
+        val result = useCase(limit = 10, offset = 0).first()
+        
+        // Then
+        assertEquals(expectedArticles, result.results)
+        coVerify { mockGateway.getArticles(10, 0) }
+    }
+}
+```
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Single responsibility" icon="bullseye">
+    Each use case should perform one clear business operation.
+  </Card>
+  
+  <Card title="Interface segregation" icon="scissors">
+    Define specific gateway interfaces rather than one large interface.
+  </Card>
+  
+  <Card title="No Android dependencies" icon="android">
+    Keep domain layer pure Kotlin for maximum testability.
+  </Card>
+  
+  <Card title="Operator invoke" icon="function">
+    Use `operator fun invoke()` for cleaner call syntax.
+  </Card>
+  
+  <Card title="Flow returns" icon="water">
+    Return Flow for reactive data streams that update over time.
+  </Card>
+  
+  <Card title="Suspend functions" icon="pause">
+    Use suspend for async operations without blocking threads.
+  </Card>
+  
+  <Card title="Result types" icon="check-circle">
+    Wrap results in sealed classes or Result type for error handling.
+  </Card>
+  
+  <Card title="Testability first" icon="flask">
+    Design use cases to be easily testable with mocked dependencies.
+  </Card>
+</CardGroup>
+
+## Naming conventions
+
+<Tabs>
+  <Tab title="Models">
+    - Use `Bo` suffix: `ArticleBo`, `UserBo`
+    - Descriptive names: `ArticleResponseBo` for API responses
+  </Tab>
+  
+  <Tab title="Gateways">
+    - Use `Gateway` suffix: `ArticleGateway`
+    - Named after domain concept, not implementation
+  </Tab>
+  
+  <Tab title="Use Cases">
+    - Verb + noun + UseCase: `GetArticlesUseCase`
+    - Clear action: `SaveOrRemoveFavoriteArticleUseCase`
+  </Tab>
+</Tabs>
