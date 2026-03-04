@@ -1,0 +1,100 @@
+{
+  "projectType": "general",
+  "projectName": "Compose Project Template",
+  "projectDescription": "A production-ready Android project template built with Jetpack Compose and clean architecture",
+  "theme": "aspen",
+  "primaryColor": "#6650a4",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "project-structure"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/clean-architecture",
+              "architecture/modules",
+              "architecture/dependency-injection"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/ui-layer",
+              "features/navigation",
+              "features/data-layer",
+              "features/domain-layer"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development/building",
+              "development/testing",
+              "development/code-style"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Modules",
+            "pages": [
+              "api/app",
+              "api/feature-modules",
+              "api/domain-modules",
+              "api/data-modules",
+              "api/common-modules"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "api/components/navigation-bar",
+              "api/components/top-bar",
+              "api/components/screen-wrapper"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Clean architecture with multi-module structure",
+    "Jetpack Compose UI with Material3",
+    "Hilt dependency injection",
+    "Navigation Compose with type-safe routing",
+    "Room database for local storage",
+    "Retrofit for network requests",
+    "Coroutines and Flow for async operations",
+    "KtLint code formatting"
+  ],
+  "publicApiSurface": [
+    "AppNavigation",
+    "AppScreens (Launcher, Home, Test, ArticleDetail)",
+    "ArticleGateway (getArticles, getArticleById, getFavoriteArticles)",
+    "GetArticlesUseCase",
+    "GetFavoriteArticlesUseCase",
+    "ArticleRepository",
+    "ArticleLocalDataSource",
+    "ArticleRemoteDataSource",
+    "CptNavigationBar",
+    "CptTopBar",
+    "ScreenWrapper",
+    "BaseScreen",
+    "AppDispatchers"
+  ]
+}
